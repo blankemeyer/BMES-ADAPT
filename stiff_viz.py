@@ -23,6 +23,56 @@ import threading
 from serial import SerialException
 from arduino_main import Arduino, CalibrationException
 
+ANGLE_LABEL = "Angle (deg)"
+MOMENT_LABEL = "Moment (Nm)"
+
+STRAIN_LABEL = "Strain"
+STRESS_LABEL = "Stress (Pa)"
+
+YOUNGS_MODULUS_MAP = {
+  "Carbon fiber reinforced plastic": 150, # TODO  
+}
+
+LOAD_CELL_AREA = .001225 # meters
+
+
+class MomentAnglePlot:
+    def __init__(self, root, middle_frame, width, height):
+        self._root = root
+        self._fig, self._ax = plt.subplots(figsize=(width, height))
+        self._ax.set_xlabel(ANGLE_LABEL)
+        self._ax.set_ylabel(MOMENT_LABEL)
+        self._canvas = FigureCanvasTkAgg(self._fig, master=middle_frame)
+        self._canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
+
+    def update(self, angle_data, moment_data):
+        self._ax.clear()
+        self._ax.scatter(angle_data, moment_data)
+        self._ax.set_xlabel(ANGLE_LABEL)
+        self._ax.set_ylabel(MOMENT_LABEL)
+        self._ax.set_xlim(min(angle_data) - 2, max(angle_data) + 2)
+        self._ax.set_ylim(min(moment_data) - 0.2, max(moment_data) + 0.2)
+        self._canvas.draw()
+
+
+class StressStrainPlot:
+    def __init__(self, root, middle_frame, width, height):
+        self._root = root
+        self._fig, self._ax = plt.subplots(figsize=(width, height))
+        self._ax.set_xlabel(STRAIN_LABEL)
+        self._ax.set_ylabel(STRESS_LABEL)
+        self._canvas = FigureCanvasTkAgg(self._fig, master=middle_frame)
+        self._canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
+
+    def update(self, strain_data, stress_data):
+        self._ax.clear()
+        self._ax.scatter(strain_data, stress_data)
+        self._ax.set_xlabel(STRAIN_LABEL)
+        self._ax.set_ylabel(STRESS_LABEL)
+        self._ax.set_xlim(min(strain_data) - 2, max(strain_data) + 2)
+        self._ax.set_ylim(min(stress_data) - 0.2, max(stress_data) + 0.2)
+        self._canvas.draw()
+        
 
 class App:
     def __init__(self, root, arduino: Arduino):
@@ -34,6 +84,7 @@ class App:
         self.force_data = []
         self.stiffness_data = []
         self.moment_data = []
+        self._stress_data = []
         self.root = root
         self.root.title("Data Visualizer")
         mainWinBgColor = "#eb6b34"
@@ -95,30 +146,20 @@ class App:
 
         # Plotting format
 
-        self.x_axis_label = "Angle (deg)"
-        self.y_axis_label = "Moment (Nm)"
         self.force_label = "Force (lbs)"
         self.stiffness_label = "Stiffness (Nm/deg)"
         self.y_scale = 10
         self.fig_width = 5
         self.fig_height = 4
+        self._ma_plot = MomentAnglePlot(self, self.middle_frame, self.fig_width, self.fig_height)
+        self._ss_plot = StressStrainPlot(self, self.middle_frame, self.fig_width, self.fig_height)
 
-        self.fig, self.ax = plt.subplots(figsize=(self.fig_width, self.fig_height))
-        # self.line, = self.ax.plot([], [], lw=2)
-        self.ax.scatter([], [])
-        self.ax.set_xlim(0, 100)
-        self.ylim = 1
-        self.ax.set_ylim(-self.ylim, self.ylim)  # TODO: dynamically adjust ylim
-        self.ax.set_xlabel(self.x_axis_label)
-        self.ax.set_ylabel(self.y_axis_label)
         # self.ax.set_title(self.session_folder_path) # TODO: set title to data file name
 
         # self.fig, self.ax = plt.subplots(figsize=(5, 4))  # Adjust figsize as needed
         # self.canvas = FigureCanvasTkAgg(self.fig, master=self.middle_frame)
         # self.canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
 
-        self.canvas = FigureCanvasTkAgg(self.fig, master=self.middle_frame)
-        self.canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
 
         # --- Right Section ---
         self.right_frame = tk.Frame(self.root)
@@ -143,6 +184,28 @@ class App:
         )
         self.stop_button.grid(
             row=1, column=1, padx=5, pady=5, sticky="ew"
+        )
+
+        self._youngs_spinbox = tk.Spinbox(
+            self.right_frame, from_=.1, to=1000, increment=.1
+        )
+        self._youngs_spinbox.grid(
+            row=5, column=0, padx=5, pady=5, sticky="ew"
+        )
+
+        self._material_listbox = tk.Listbox(
+            self.right_frame, selectmode=tk.SINGLE
+        )
+        self._material_listbox.grid(
+            row=5, column=1, padx=5, pady=5, sticky="ew"
+        )
+        self._material_listbox.insert(tk.END, *list(YOUNGS_MODULUS_MAP.keys()))
+
+        self._material_button = tk.Button(
+            self.right_frame, text="Apply", command=self._apply_selected_material, 
+        )
+        self._material_button.grid(
+            row=6, column=1, padx=5, pady=5, sticky="ew"
         )
 
         self._displacement_mm_var = tk.IntVar(value=150)
@@ -204,10 +267,12 @@ class App:
                     X_m = 0.3683  # meters (from knee)
                     force_newtons = force * 4.448222  # convert to knewtons
                     moment = X_m * force_newtons
+                    stress = force_newtons / LOAD_CELL_AREA
 
                     self.angle_data.append(angle)
                     self.moment_data.append(moment)
                     self.force_data.append(force)
+                    self._stress_data.append(stress)
                     self.stiffness_data.append(np.abs(moment / (angle + 0.0001)))
                 time.sleep(0.1)
 
@@ -215,20 +280,13 @@ class App:
                 print("Error reading data:", e)
 
     def update_plot(self):
-
         with self.lock:
             if self.angle_data and self.moment_data:
-                self.ax.clear()
-                self.ax.scatter(self.angle_data, self.moment_data)
-                # self.ax.set_ylim(-2, self.y_scale + 5)
-                self.ax.set_xlim(min(self.angle_data) - 2, max(self.angle_data) + 2)
-                # self.ax.set_ylim(min(self.force_data) - 5, max(self.moment_data) + 5)
-                self.ax.set_ylim(
-                    min(self.moment_data) - 0.2, max(self.moment_data) + 0.2
-                )
-                self.ax.set_xlabel(self.x_axis_label)
-                self.ax.set_ylabel(self.y_axis_label)
-                self.canvas.draw()
+                self._ma_plot.update(self.angle_data, self.moment_data)
+
+            if self._stress_data:
+                self._ss_plot.update(self._strain_data(), self._stress_data)
+
         if self.is_reading:
             self.root.after(100, self.update_plot)
 
@@ -241,20 +299,6 @@ class App:
     #             self.canvas.draw()
     #     if self.is_reading:
     #         self.root.after(100, self.update_plot)
-
-    def on_entry_click(self, event):
-        """Function to handle click on the Entry widget."""
-        if self.directory_path_var.get() == "Enter directory path...":
-            self.directory_path_entry.delete(0, tk.END)  # Clear the Entry widget
-            self.directory_path_entry.config(fg="black")  # Change text color to black
-
-    def on_focus_out(self, event):
-        """Function to handle focus out from the Entry widget."""
-        if not self.directory_path_var.get():
-            self.directory_path_entry.insert(
-                0, "Enter directory path..."
-            )  # Restore placeholder text
-            self.directory_path_entry.config(fg="grey")  # Change text color to grey
 
     # -- Plotting Logic --
 
@@ -305,7 +349,6 @@ class App:
         )
 
     def stop_process(self):
-
         # Stop recording
         self.is_reading = False
         self.serial_thread.join()
@@ -318,6 +361,20 @@ class App:
 
     def _retract_linear_actuator(self):
         self.arduino.send_retract_command(self._selected_duration_ms())
+
+    def _selected_youngs_modulus(self) -> float:
+        return float(self._youngs_spinbox.get())
+
+    def _strain_data(self):
+        youngs = self._selected_youngs_modulus()
+        # TODO: don't recalculate this every update
+        return list(map(lambda stress: stress/youngs, self._stress_data))
+
+    def _apply_selected_material(self):
+        mat_name, = self._material_listbox.get(0, 0)
+        youngs = 1e9 * YOUNGS_MODULUS_MAP[mat_name]
+        self._youngs_spinbox.delete(0, tk.END)
+        self._youngs_spinbox.insert(0, str(youngs))
 
     def next_step(self):
         # Implement next step functionality here

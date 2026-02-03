@@ -12,11 +12,16 @@
 
 #define SCALE_CALIBRATION_FACTOR -7770.f
 
-#define LIN_ACT_RPWM_PIN 3
-#define LIN_ACT_LPWM_PIN 6
+#define LIN_ACT_RPWM_PIN 6
+#define LIN_ACT_LPWM_PIN 5
 
 #define LIN_ACT_MIN_MOVE_DURATION_MS 50
-#define LIN_ACT_MAX_MOVE_DURATION_MS 10700
+#define LIN_ACT_MAX_MOVE_DURATION_MS 20513
+
+#define HALL_PULSES_PER_IN 533
+
+#define HALL_RETRACT_PIN 4
+#define HALL_EXTEND_PIN 3
 
 /// \brief The HX711 scale.
 HX711 Scale;
@@ -26,68 +31,82 @@ MPU6050 IMU(Wire);
 /// \brief The linear actuator.
 class LinearActuator {
 public:
-  enum Direction {
-    In,
-    Out,
-  };
-
   void begin() { this->configurePins(); }
 
-  bool isMoving() const { return this->MotionDurationMs > 0; }
+  bool isMoving() const { return this->InPid || this->MotionDurationMs > 0; }
 
   void update() {
-    if (this->isMoving() &&
+    if (this->isMoving() && !this->InPid &&
         ((millis() - this->MotionStartTime) > this->MotionDurationMs))
       this->stop();
   }
 
-  void move(unsigned int const DurationMs, Direction const Dir) {
+  void startPid() {
+    this->InPid = true;
+    this->actuate(1);
+  }
+
+  void move(unsigned int DurationMs, int Dir) {
     this->actuate(Dir);
     this->MotionStartTime = millis();
     this->MotionDurationMs = DurationMs;
   }
 
   void home() {
-    this->actuate(Direction::In);
+    this->actuate(0);
     delay(LIN_ACT_MAX_MOVE_DURATION_MS);
     this->stop();
   }
 
   void stop() {
-    // Set the PWM pins to 0% duty cycle for good measure.
     digitalWrite(LIN_ACT_RPWM_PIN, LOW);
     digitalWrite(LIN_ACT_LPWM_PIN, LOW);
 
     this->MotionDurationMs = 0;
+    this->InPid = false;
+  }
+
+  void setPidVelocity(float Velocity) {
+    // Serial.println("Set velocity " + String(Velocity));
+    if (this->InPid) {
+      if (Velocity > 0) {
+        // Serial.println("Forward");
+        analogWrite(LIN_ACT_RPWM_PIN, constrain((int)256 * Velocity, 0, 0xFF));
+        digitalWrite(LIN_ACT_LPWM_PIN, LOW);
+      } else {
+        // Serial.println("Backward");
+        digitalWrite(LIN_ACT_RPWM_PIN, LOW);
+        analogWrite(LIN_ACT_LPWM_PIN, constrain((int)-256 * Velocity, 0, 0xFF));
+      }
+    }
   }
 
 private:
   unsigned long MotionStartTime{0};
   unsigned int MotionDurationMs{0};
+  int ActivePwmPin;
+  int InactivePwmPin;
+  bool InPid{false};
 
   void configurePins() {
     pinMode(LIN_ACT_RPWM_PIN, OUTPUT);
-
     pinMode(LIN_ACT_LPWM_PIN, OUTPUT);
   }
 
-  void actuate(Direction const Dir) {
-    int ActivePwmPin;
-    int InactivePwmPin;
-
+  void actuate(int Dir) {
     switch (Dir) {
-    case Direction::In:
-      ActivePwmPin = LIN_ACT_LPWM_PIN;
-      InactivePwmPin = LIN_ACT_RPWM_PIN;
+    case 0:
+      this->ActivePwmPin = LIN_ACT_LPWM_PIN;
+      this->InactivePwmPin = LIN_ACT_RPWM_PIN;
       break;
-    case Direction::Out:
-      ActivePwmPin = LIN_ACT_RPWM_PIN;
-      InactivePwmPin = LIN_ACT_LPWM_PIN;
+    case 1:
+      this->ActivePwmPin = LIN_ACT_RPWM_PIN;
+      this->InactivePwmPin = LIN_ACT_LPWM_PIN;
       break;
     }
 
-    analogWrite(ActivePwmPin, 0xff);
-    digitalWrite(InactivePwmPin, LOW);
+    digitalWrite(this->ActivePwmPin, HIGH);
+    digitalWrite(this->InactivePwmPin, LOW);
   }
 };
 
@@ -101,51 +120,56 @@ struct Angles {
 };
 
 void setupLinearActuator() {
+  // Serial.println("Setup linear actuator");
   LinAct.begin();
-  //LinAct.home();
+  LinAct.home();
 }
 
 void setupScale() {
   Scale.begin(SCALE_DOUT_PIN, SCALE_SCK_PIN);
   Scale.set_scale();
   Scale.tare(); // Reset the scale to 0
-  Serial.println("Load cell initialized");
 
   Scale.read_average(); // Get a baseline reading
 
   Scale.set_scale(SCALE_CALIBRATION_FACTOR); // Adjust to this calibration
                                              // factor for force
-  Serial.println("Load cell done");
 }
 
 void setupIMU() {
   Wire.begin();
 
-  byte status = IMU.begin();
-  Serial.print(F("MPU6050 status: "));
-  Serial.println(status);
-  while (status != 0) {
-  } // stop everything if could not connect to MPU6050
+  // Serial.println("Setup IMU");
 
+  byte status = IMU.begin();
+  if (status != 0) {
+    Serial.println("IMU fail");
+    Serial.println(status);
+    while (1)
+      ; // stop everything if could not connect to MPU6050
+  }
+
+  // Serial.println(status);
   IMU.calcOffsets(); // gyro and accelerometer
-  Serial.println("Calculating offsets complete.");
+  // Serial.println("Done calculating offsets");
 }
 
 void setupSerial() {
   Serial.begin(SERIAL_BAUD);
   Serial.setTimeout(SERIAL_TIMEOUT_MS);
-  Serial.println("Start");
 }
 
 void setup() {
   setupSerial();
-  setupLinearActuator();
-  //setupScale();
   setupIMU();
-  
+  setupLinearActuator();
+  setupScale();
+
   delay(1000);
   Serial.print("a");
   Serial.flush();
+
+  LinAct.startPid();
   // TODO: send status updates to GUI on calibration, initial position
 
   // TODO: account for initial position?
@@ -189,19 +213,18 @@ struct Angles measureAverageAngles() {
   return result;
 }
 
-void serveMeasureCommand(char const *const Args) {
+void serveMeasureCommand(char const *Args) {
   float const force = Scale.get_units(); // get force
   Angles const avgAngles = measureAverageAngles();
 
   Serial.print(
-      avgAngles.angleX); // update based on calibration factor and calcuation
+      avgAngles.angleZ); // update based on calibration factor and calcuation
   Serial.print(",");
   Serial.print(force);
   Serial.println();
 }
 
-void serveMotionCommand(char const *const Args,
-                        LinearActuator::Direction const Dir) {
+void serveMotionCommand(char const *Args, int Dir) {
   unsigned int DurationMs;
   if (sscanf(Args, "%u", &DurationMs) != 1)
     return;
@@ -211,17 +234,13 @@ void serveMotionCommand(char const *const Args,
   LinAct.move(DurationMs, Dir);
 }
 
-void serveExtendCommand(char const *const Args) {
-  serveMotionCommand(Args, LinearActuator::Direction::Out);
-}
+void serveExtendCommand(char const *Args) { serveMotionCommand(Args, 1); }
 
-void serveRetractCommand(char const *const Args) {
-  serveMotionCommand(Args, LinearActuator::Direction::In);
-}
+void serveRetractCommand(char const *Args) { serveMotionCommand(Args, 0); }
 
-void serveStopCommand(char const *const Args) { LinAct.stop(); }
+void serveStopCommand(char const *Args) { LinAct.stop(); }
 
-void serveCommand(char const Name, char const *const Args) {
+void serveCommand(char const Name, char const *Args) {
   switch (Name) {
   case 'g':
     serveMeasureCommand(Args);
@@ -235,28 +254,68 @@ void serveCommand(char const Name, char const *const Args) {
   case 's':
     serveStopCommand(Args);
     break;
+  case 'p':
+    LinAct.startPid();
+    break;
   }
 }
 
 void serveIncomingCommand() {
   static char CmdBuf[COMMAND_BUF_LEN];
 
-  size_t const BytesRead =
-      Serial.readBytesUntil('\n', CmdBuf, COMMAND_BUF_LEN - 1);
+  size_t BytesRead = Serial.readBytesUntil('\n', CmdBuf, COMMAND_BUF_LEN - 1);
   CmdBuf[BytesRead] = 0;
 
-  char Name;
-  size_t ArgsOff;
-  if (sscanf(CmdBuf, " %c%zn", &Name, &ArgsOff) != 1)
-    return;
+  // char Name;
+  // size_t ArgsOff = 1;
+  // if (sscanf(CmdBuf, " %c", &Name) != 1)
+  //   return;
 
-  char const *const Args = CmdBuf + ArgsOff;
-  serveCommand(Name, Args);
+  // char const *const Args = CmdBuf + ArgsOff;
+  serveCommand(CmdBuf[0], CmdBuf + 1);
+}
+
+float pid(float MeasuredForce) {
+  static float PreviousError = 0;
+  static float Integral = 0;
+  static unsigned long PreviousTime = 0;
+  static float Setpoint = 1;
+  static float Kp = 1;
+  static float Ki = 0;
+  static float Kd = 0;
+
+  unsigned long Time = millis();
+  float Dt = (float)(Time - PreviousTime);
+  if (Dt == 0.f)
+    Dt = 1.f;
+
+  float Error = Setpoint - MeasuredForce;
+  float Proportional = Error;
+  Integral += Error * Dt;
+  float Derivative = (Error - PreviousError) / Dt;
+  PreviousTime = Time;
+
+  // Serial.print("Dt " + String(Dt) + " ");
+  // Serial.print("Error " + String(Error) + " ");
+  // Serial.print("Integral " + String(Integral) + " ");
+  // Serial.print("Derivative " + String(Derivative) + " ");
+
+  PreviousError = Error;
+
+  return Kp * Proportional + Ki * Integral + Kd * Derivative;
 }
 
 void loop() {
+  // Serial.println((float)Hall / (float)HALL_PULSES_PER_IN);
+
   IMU.update();
   LinAct.update();
+  float Force = Scale.get_units();
+  // Serial.print("Force " + String(Force) + " ");
+  float PidOutput = pid(Force);
+  // Serial.println(String(Force) + " " + String(PidOutput));
+  LinAct.setPidVelocity(PidOutput);
+  // system.out.println("Hello World")
 
   if (Serial.available() > 0)
     serveIncomingCommand();
