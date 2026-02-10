@@ -14,7 +14,15 @@ DEFAULT_DURATION_MS = 150
 MIN_DURATION_MS = 1
 MAX_DURATION_MS = 10700
 
+MIN_YOUNGS_MODULUS = 0.1
+MAX_YOUNGS_MODULUS = 1000
+YOUNGS_MODULUS_INCREMENT = 0.1
+
 PLACEHOLDER_DIRECTORY_TEXT = "Enter directory path"
+
+YOUNGS_MODULUS_MAP = {
+    "Carbon fiber reinforced plastic": 150,  # TODO
+}
 
 
 class Plot(ABC):
@@ -92,6 +100,33 @@ class DurationScale:
         return self._var.get()
 
 
+class YoungsModulusSpinbox:
+    def __init__(self, parent):
+        self._spinbox = ttk.Spinbox(
+            parent,
+            from_=MIN_YOUNGS_MODULUS,
+            to=MAX_YOUNGS_MODULUS,
+            increment=YOUNGS_MODULUS_INCREMENT,
+        )
+        self._spinbox.grid(row=5, column=0)
+
+    def get(self) -> float:
+        return float(self._spinbox.get())
+
+    def set(self, val: float):
+        self._spinbox.delete(0, tk.END)
+        self._spinbox.insert(0, str(val))
+
+class MaterialListbox:
+    def __init__(self, parent):
+        self._listbox = tk.Listbox(parent, selectmode=tk.SINGLE)
+        self._listbox.grid(row=5, column=1)
+        self._listbox.insert(tk.END, *list(YOUNGS_MODULUS_MAP.keys()))
+
+    def get(self) -> str:
+        return self._listbox.get(0, 0)
+
+
 class Ui:
     def __init__(self, app):
         self._app = app
@@ -122,6 +157,8 @@ class Ui:
         self._right_frame.grid(row=1, column=1, rowspan=2, sticky="ns")
 
         self._duration_scale = DurationScale(self._right_frame)
+        self._youngs_spinbox = YoungsModulusSpinbox(self._right_frame)
+        self._mat_listbox = MaterialListbox(self._right_frame)
 
         ttk.Button(self._right_frame, text="Export", command=app.export_all).grid(
             row=0, column=0, columnspan=2
@@ -136,6 +173,8 @@ class Ui:
         ttk.Button(
             self._right_frame, text="Retract", command=self._retract_actuator
         ).grid(row=4, column=1)
+
+        ttk.Button(self._right_frame, text="Apply", command=self._apply_material).grid(row=6, columns=1)
 
         self._configure_tk()
 
@@ -179,11 +218,15 @@ class Ui:
     def _retract_actuator(self):
         self._app.retract_actuator(self._duration_ms)
 
+    def _apply_material(self):
+        (mat,) = self._mat_listbox.get()
+        youngs = 1e9 * YOUNGS_MODULUS_MAP[mat]
+        self._youngs_spinbox.set(youngs)
+
     @property
     def _duration_ms(self) -> int:
         return self._duration_scale.get()
 
     @property
     def _youngs_modulus(self) -> float:
-        # TODO
-        pass
+        return self._youngs_spinbox.get()
