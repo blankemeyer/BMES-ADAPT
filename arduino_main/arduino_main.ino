@@ -66,6 +66,11 @@ public:
     this->InPid = false;
   }
 
+  void continuous(int Dir) {
+    this->actuate(Dir);
+    this->MotionDurationMs = 0; // no timeout
+  }
+
   void setPidVelocity(float Velocity) {
     // Serial.println("Set velocity " + String(Velocity));
     if (this->InPid) {
@@ -104,7 +109,6 @@ private:
       this->InactivePwmPin = LIN_ACT_LPWM_PIN;
       break;
     }
-
     digitalWrite(this->ActivePwmPin, HIGH);
     digitalWrite(this->InactivePwmPin, LOW);
   }
@@ -161,7 +165,7 @@ void setupSerial() {
 
 void setup() {
   setupSerial();
-  setupIMU();
+  //setupIMU();
   setupLinearActuator();
   setupScale();
 
@@ -238,6 +242,14 @@ void serveExtendCommand(char const *Args) { serveMotionCommand(Args, 1); }
 
 void serveRetractCommand(char const *Args) { serveMotionCommand(Args, 0); }
 
+void serveContinuousExtendCommand() {
+  LinAct.continuous(1);
+}
+
+void serveContinuousRetractCommand() {
+  LinAct.continuous(0); 
+}
+
 void serveStopCommand(char const *Args) { LinAct.stop(); }
 
 void serveCommand(char const Name, char const *Args) {
@@ -257,6 +269,12 @@ void serveCommand(char const Name, char const *Args) {
   case 'p':
     LinAct.startPid();
     break;
+  case 'd':
+    serveContinuousExtendCommand(); 
+    break;  // moving right
+  case 'a': 
+    serveContinuousRetractCommand(); 
+    break; // moving left
   }
 }
 
@@ -308,7 +326,7 @@ float pid(float MeasuredForce) {
 void loop() {
   // Serial.println((float)Hall / (float)HALL_PULSES_PER_IN);
 
-  IMU.update();
+  //IMU.update();
   LinAct.update();
   float Force = Scale.get_units();
   // Serial.print("Force " + String(Force) + " ");
