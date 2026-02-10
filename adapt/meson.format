@@ -1,5 +1,0 @@
-max_line_length = 80
-ident_by = '  '
-indent_before_comments = ' '
-tab_width = 8
-sort_files = true
