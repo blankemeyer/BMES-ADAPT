@@ -1,6 +1,10 @@
-from abc import ABC, abstractmethod
 import serial
-from serial import Serial, threaded as serial_threaded
+import serial.threaded
+from serial import Serial
+
+from abc import ABC, abstractmethod
+from collections import deque
+from threading import Thread
 
 SERIAL_BAUD = 9600
 
@@ -55,37 +59,71 @@ class StopCommand(Command):
         return "s"
 
 
-class LineSerial(serial_threaded.LineReader):
+class InputQueue:
+    def __init__(self):
+        self._deque = deque()
+
+    def push_line(self, line: str):
+        self._deque.append(line)
+
+    def pop_line(self) -> str:
+        return self._deque.popleft()
+
+
+class Protocol(serial.threaded.LineReader):
     TERMINATOR = b"\n"
 
-    def __init__(self):
+    def __init__(self, conn, input_queue: InputQueue):
         super().__init__()
-        self._connected = False
+        self._conn = conn
+        self._input_queue = input_queue
 
     def connection_made(self, transport):
-        self._connected = True
+        # TODO
+        super().connection_made(transport)
 
     def connection_lost(self, exc):
-        self._connected = False
+        super().connection_lost(exc)
+        self._conn._notify_lost()
+
+    def handle_line(self, line: str):
+        self._input_queue.push_line(line)
+
+    @property
+    def has_connection(self) -> bool:
+        return self._has_conn
 
 
-class Arduino:
-    def __init__(self, port: str):
-        conn = Serial(port=port, baudrate=SERIAL_BAUD, timeout=1)
-        self._proto = serial.ReaderThread(conn, LineSerial)
+class Connection:
+    def __init__(self, arduino, port: str):
+        self._arduino = arduino
+        self._input_queue = InputQueue()
+
+        inst = Serial(port=port, baudrate=SERIAL_BAUD)
+        self._thread = serial.threaded.ReaderThread(
+            inst, lambda: Protocol(self, self._input_queue)
+        )
+        self._thread.start()
+        self._transport, self._proto = self._thread.connect()
+
+        self._is_valid = True
 
     def close(self):
-        self._proto.close()
+        self._thread.close()
 
     def send_command(self, command: Command):
         self._proto.write_line(str(command))
 
-    def recv_measurement(self):
-        resp = self._proto.readline().decode("utf-8")
-        return map(float, resp.strip().split(","))
+    def _notify_lost(self):
+        self._is_valid = False
+        self._arduino._notify_connection_lost()
+
+    @property
+    def is_valid(self) -> bool:
+        return self._is_valid
 
 
-class NoArduinoException(Exception):
+class NoConnectionException(Exception):
     """
     There was an attempt to communicate with an Arduino,
     but no Arduino is connected.
@@ -94,9 +132,10 @@ class NoArduinoException(Exception):
     pass
 
 
-class ArduinoManager:
-    def __init__(self):
-        self._arduino = None
+class Arduino:
+    def __init__(self, app):
+        self._app = app
+        self._conn = None
 
     def close(self):
         self.disconnect()
@@ -104,31 +143,35 @@ class ArduinoManager:
     @property
     def is_connected(self) -> bool:
         self._check_connection()
-        return self._arduino is not None
+        return self._conn is not None
+
+    def _notify_connection_lost(self):
+        self.disconnect()
+        self._app._notify_disconnect()
 
     def connect(self, port: str):
         self.disconnect()
         self._connect(port)
 
     def _connect(self, port: str):
-        self._arduino = Arduino(port)
+        self._conn = Connection(self, port)
 
     def disconnect(self):
-        if self._arduino is not None:
+        if self._conn is not None:
             self._disconnect()
 
     def _disconnect(self):
-        self._arduino.close()
-        self._arduino = None
+        self._conn.close()
+        self._conn = None
 
     def send_command(self, command: Command):
         self._ensure_connection()
-        self._arduino.send_command(command)
+        self._conn.send_command(command)
 
     def _ensure_connection(self):
         self._check_connection()
-        if self._arduino is None:
-            raise NoArduinoException()
+        if self._conn is None:
+            raise NoConnectionException()
 
     def _check_connection(self):
         # TODO
