@@ -142,10 +142,22 @@ class YoungsModulusSpinbox(Widget):
 class MaterialListbox(Widget):
     def __init__(self, master):
         self._listbox = tk.Listbox(master, selectmode=tk.SINGLE)
-        self._listbox.insert(tk.END, *list(YOUNGS_MODULUS_MAP.keys()))
+        self._refresh()
+
+    def add(self, material: str):
+        if material not in YOUNGS_MODULUS_MAP:
+            self._listbox.insert(tk.END, material)
+
+    def _refresh(self):
+        self._listbox.delete(0, tk.END)
+        for mat in YOUNGS_MODULUS_MAP.keys():
+            self._listbox.insert(tk.END, mat)
 
     def get(self) -> str:
-        return self._listbox.get(0, 0)
+        selection = self._listbox.curselection()
+        if not selection:
+            return ""
+        return self._listbox.get(selection[0])
 
     def pack(self, **kwargs):
         self._listbox.pack(**kwargs)
@@ -223,6 +235,24 @@ class ConnectDialog:
         # Block
         self._win.wait_window()
 
+class Notes(Widget):
+    def __init__(self, master):
+        self._text = tk.Text(master)
+
+    def get_notes(self) -> str:
+        """Return the text currently entered in the notes field."""
+        return self._text.get("1.0", tk.END).rstrip("\n")
+
+    def set_notes(self, text: str):
+            """Replace the contents of the notes field."""
+            self._text.delete("1.0", tk.END)
+            self._text.insert(tk.END, text)
+
+    def pack(self, **kwargs):
+        self._text.pack(**kwargs)
+
+    def grid(self, **kwargs):
+        self._text.grid(**kwargs)
 
 class Ui:
     def __init__(self, app, init_state: InitialState):
@@ -277,8 +307,12 @@ class Ui:
             self._setup_connect_button()
 
     def _init_body_frame(self, app, init_state: InitialState):
-        self._data_frame = ttk.LabelFrame(self._body_frame, text="Data Collection")
-        self._right_frame = ttk.Frame(self._body_frame)
+        self._paned = ttk.PanedWindow(self._root, orient=tk.HORIZONTAL)
+        self._data_frame = ttk.LabelFrame(self._paned, text="Data Collection")
+        self._right_frame = ttk.Frame(self._paned)
+
+        self._paned.add(self._data_frame, weight=1)
+        self._paned.add(self._right_frame, weight=1)
 
         self._init_data_frame(app)
         self._init_right_frame(init_state)
@@ -301,6 +335,9 @@ class Ui:
     def _init_right_frame(self, init_state):
         self._actuator_frame = ttk.LabelFrame(self._right_frame, text="Actuator")
         self._youngs_frame = ttk.LabelFrame(self._right_frame, text="Young's Modulus")
+        # notes area below actuator
+        self._notes_frame = ttk.LabelFrame(self._right_frame, text="Notes")
+        self._notes = Notes(self._notes_frame)
 
         self._init_actuator_frame()
         self._init_youngs_frame()
@@ -362,6 +399,15 @@ class Ui:
             self._youngs_frame, text="Apply", command=self._apply_material
         )
 
+        # fields for adding a new material
+        self._new_mat_frame = ttk.Frame(self._youngs_frame)
+        self._new_mat_name_entry = ttk.Entry(self._new_mat_frame)
+        self._new_mat_value_entry = ttk.Entry(self._new_mat_frame)
+        self._add_mat_btn = ttk.Button(
+            self._new_mat_frame, text="Add Material", command=self._add_material
+        )
+
+
     def _init_term_frame(self):
         self._cmd_entry = ttk.Entry(self._term_frame)
         self._send_btn = ttk.Button(self._term_frame, text="Send")
@@ -383,9 +429,10 @@ class Ui:
         self._status_label.pack(side=tk.RIGHT, padx=5)
 
     def _layout_body_frame(self):
-        self._data_frame.pack(side=tk.LEFT)
-        self._right_frame.pack(side=tk.RIGHT, fill=tk.Y, expand=True)
+        # pack the paned window instead of individual frames
+        self._paned.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
 
+        # layout contents of the subframes as before
         self._layout_data_frame()
         self._layout_right_frame()
 
@@ -401,11 +448,19 @@ class Ui:
         self._data_toggle.pack(side=tk.RIGHT)
 
     def _layout_right_frame(self):
-        self._youngs_frame.pack(side=tk.TOP, fill=tk.X)
-        self._actuator_frame.pack(side=tk.TOP, fill=tk.X)
-
+        self._youngs_frame.pack(side=tk.TOP, fill=tk.X, expand=True)
+        self._actuator_frame.pack(side=tk.TOP, fill=tk.X, expand=True)
+        self._notes_frame.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
+        
         self._layout_actuator_frame()
         self._layout_youngs_frame()
+        self._layout_notes_frame()
+
+    def _layout_notes_frame(self):
+        
+        self._notes_frame.pack(side=tk.BOTTOM, fill=tk.X)
+        
+        self._notes.pack(fill=tk.BOTH, expand=True)
 
     def _layout_actuator_frame(self):
         self._pid_frame.pack(side=tk.TOP, padx=5, pady=2)
@@ -441,6 +496,14 @@ class Ui:
         self._mat_listbox.grid(row=0, column=1)
         self._apply_mat_btn.grid(row=1, column=1)
 
+        # add new material inputs below existing controls
+        self._new_mat_frame.grid(row=2, column=0, columnspan=2, pady=(10,0))
+        ttk.Label(self._new_mat_frame, text="Name:").grid(row=0, column=0)
+        self._new_mat_name_entry.grid(row=0, column=1)
+        ttk.Label(self._new_mat_frame, text="Young's modulus (GPa):").grid(row=1, column=0)
+        self._new_mat_value_entry.grid(row=1, column=1)
+        self._add_mat_btn.grid(row=2, column=0, columnspan=2, pady=(5,0))
+
     def _layout_term_frame(self):
         self._send_btn.pack(side=tk.RIGHT)
         self._cmd_entry.pack(side=tk.RIGHT, fill=tk.X, expand=True)
@@ -474,9 +537,31 @@ class Ui:
         pass
 
     def _apply_material(self):
-        (mat,) = self._mat_listbox.get()
+        mat = self._mat_listbox.get()
+        if not mat or mat not in YOUNGS_MODULUS_MAP:
+            return
         youngs = YOUNGS_MODULUS_MAP[mat]
         self._youngs_spinbox.set(youngs)
+
+    def _add_material(self):
+        # read entry and update box
+        name = self._new_mat_name_entry.get().strip()
+        val_txt = self._new_mat_value_entry.get().strip()
+        if not name or not val_txt:
+            messagebox.showwarning("Add material", "Name and modulus are required")
+            return
+        try:
+            youngs_val = float(val_txt)
+        except ValueError:
+            messagebox.showwarning("Add material", "Young's modulus must be a number")
+            return
+        # 
+        YOUNGS_MODULUS_MAP[name] = youngs_val
+        # new name appears 
+        self._mat_listbox._refresh()
+        # clear inputs
+        self._new_mat_name_entry.delete(0, tk.END)
+        self._new_mat_value_entry.delete(0, tk.END)
 
     def notify_connect(self):
         self._enable_arduino_ui()
@@ -556,6 +641,9 @@ class Ui:
     def _clear_plots(self):
         self._am_plot.clear()
         self._ss_plot.clear()
+
+    def get_notes(self) -> str:
+        return self._notes.get_notes()
 
     @property
     def _duration_ms(self) -> int:
