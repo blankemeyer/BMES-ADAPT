@@ -1,6 +1,7 @@
 from abc import ABC, abstractmethod
 import csv
 from data import DataPoint
+import ui
 
 
 class Exporter(ABC):
@@ -42,10 +43,19 @@ class PdfExporter(Exporter):
         pass
 
 
+class NotesExporter:
+    def export(self, prefix: str, notes: str):
+        path = prefix + "_notes.txt"
+        with open(path, "w", newline="") as file:
+            file.write(notes)
+        
+
+
 class ExportManager:
     def __init__(self):
         self._csv_exporter = CsvExporter()
         self._pdf_exporter = PdfExporter()
+        self._notes_exporter = NotesExporter()
 
     def export_csv(self, name, data: list[DataPoint]):
         self._csv_exporter.export(name, data)
@@ -53,7 +63,11 @@ class ExportManager:
     def export_pdf(self, name, data: list[DataPoint]):
         self._pdf_exporter.export(name, data)
 
-    def export_all(self, name, data: list[DataPoint]):
+    def export_notes(self, name, notes: str):
+        self._notes_exporter.export(name, notes)
+
+    def export_all(self, name, data: list[DataPoint], notes: str):
         # TODO: This could use multithreading
         self.export_csv(name, data)
         self.export_pdf(name, data)
+        self.export_notes(name, notes)

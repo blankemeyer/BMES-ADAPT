@@ -53,7 +53,6 @@ class App:
         )
         self._material_button.grid(row=6, column=1, padx=5, pady=5, sticky="ew")
 
-
     def read_serial(self):
         while self.is_reading:
             try:

@@ -174,9 +174,75 @@ class Ui:
             self._right_frame, text="Retract", command=self._retract_actuator
         ).grid(row=4, column=1)
 
-        ttk.Button(self._right_frame, text="Apply", command=self._apply_material).grid(row=6, columns=1)
+        ttk.Button(self._right_frame, text="Apply", command=self._apply_material).grid(row=6, column=1)
+
+  #left and right arrows 
+        
+        self.right_arrow = tk.Button(
+            self._right_frame, text="<", command=self._extend_actuator, bg="#eb6b34"
+        )
+        self.right_arrow.grid(row=10, column=0, padx=5, pady=5, sticky="ew")
+
+        self.left_arrow = tk.Button(
+            self._right_frame, text=">", command=self._retract_actuator, bg="#eb6b34"
+        )
+        self.left_arrow.grid(row=10, column=1, padx=5, pady=5, sticky="ew")
+
+        #Add new materials
+        
+        # Add new material section
+        tk.Label(self._right_frame, text="Material Name:").grid(
+            row=7, column=0, padx=5, pady=5, sticky="w"
+        )
+        self._new_material_name = tk.Entry(self._right_frame)
+        self._new_material_name.grid(row=7, column=1, padx=5, pady=5, sticky="ew")
+
+        tk.Label(self._right_frame, text="Young's Modulus (GPa):").grid(
+            row=8, column=0, padx=5, pady=5, sticky="w"
+        )
+        self._new_material_youngs = tk.Entry(self._right_frame)
+        self._new_material_youngs.grid(row=8, column=1, padx=5, pady=5, sticky="ew")
+
+        self._add_material_button = tk.Button(
+            self._right_frame, text="Add Material", command=self._add_new_material, bg="#eb6b34"
+        )
+        self._add_material_button.grid(row=9, column=0, columnspan=2, padx=5, pady=5, sticky="ew")
+
+        # notes section at bottom
+        tk.Label(self._right_frame, text="Notes:").grid(
+            row=11, column=0, columnspan=2, sticky="w", padx=5, pady=(10, 0)
+        )
+        self._notes_text = tk.Text(self._right_frame, height=5, width=30)
+        self._notes_text.grid(row=12, column=0, columnspan=2, padx=5, pady=5, sticky="ew")
 
         self._configure_tk()
+        
+    def _add_new_material(self):
+            mat_name = self._new_material_name.get().strip()
+            youngs_str = self._new_material_youngs.get().strip()
+            
+            if not mat_name or not youngs_str:
+                messagebox.showerror("Error", "Please enter both material name and Young's modulus")
+                return
+            
+            try:
+                youngs = float(youngs_str)
+            except ValueError:
+                messagebox.showerror("Error", "Young's modulus must be a number")
+                return
+            
+            # Add to dictionary (convert from GPa to Pa)
+            YOUNGS_MODULUS_MAP[mat_name] = youngs
+            
+            # Add to listbox
+            self._material_listbox.insert(tk.END, mat_name)
+            
+            # Clear input fields
+            self._new_material_name.delete(0, tk.END)
+            self._new_material_youngs.delete(0, tk.END)
+            
+            messagebox.showinfo("Success", f"Material '{mat_name}' added successfully")
+
 
     def _configure_tk(self):
         self._tk.title("Data Visualizer")
@@ -222,6 +288,15 @@ class Ui:
         (mat,) = self._mat_listbox.get()
         youngs = 1e9 * YOUNGS_MODULUS_MAP[mat]
         self._youngs_spinbox.set(youngs)
+
+    def get_notes(self) -> str:
+        """Return the text currently entered in the notes field."""
+        return self._notes_text.get("1.0", tk.END).rstrip("\n")
+
+    def set_notes(self, text: str):
+        """Replace the contents of the notes field."""
+        self._notes_text.delete("1.0", tk.END)
+        self._notes_text.insert(tk.END, text)
 
     @property
     def _duration_ms(self) -> int:
