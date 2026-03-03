@@ -12,7 +12,7 @@ class Exporter(ABC):
         pass
 
 
-class CsvExporter(Exporter):
+class CSVExporter(Exporter):
     def _export(self, prefix: str, data: list[DataPoint]):
         path = prefix + ".csv"
         with open(path, "w", newline="") as file:
@@ -36,7 +36,7 @@ class CsvExporter(Exporter):
                 writer.writerow(point_row)
 
 
-class PdfExporter(Exporter):
+class PDFExporter(Exporter):
     def _export(self, prefix: str, data: list[DataPoint]):
         # TODO
         pass
@@ -44,8 +44,8 @@ class PdfExporter(Exporter):
 
 class ExportManager:
     def __init__(self):
-        self._csv_exporter = CsvExporter()
-        self._pdf_exporter = PdfExporter()
+        self._csv_exporter = CSVExporter()
+        self._pdf_exporter = PDFExporter()
 
     def export_csv(self, name, data: list[DataPoint]):
         self._csv_exporter.export(name, data)
