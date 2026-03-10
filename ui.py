@@ -533,9 +533,11 @@ class Ui:
         self._app.stop_actuator()
 
     def _set_force(self):
-        # TODO
+        force = float(self._force_spinbox.get())
+        self._app.set_force(force)
         pass
 
+    
     def _apply_material(self):
         mat = self._mat_listbox.get()
         if not mat or mat not in YOUNGS_MODULUS_MAP:
