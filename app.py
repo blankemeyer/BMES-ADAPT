@@ -53,7 +53,8 @@ class App:
 
     def export_all(self):
         prefix = self._export_prefix
-        self._export_mgr.export_all(prefix, self._data)
+        notes = self._ui.get_notes()        # grab the current notes text from the UI
+        self._export_mgr.export_all(prefix, self._data, notes)
         self._ui.show_export_success_msg(prefix)
 
     @property
