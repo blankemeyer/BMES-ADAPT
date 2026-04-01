@@ -1,16 +1,6 @@
-import copy
+from arduino import Measurement
+
 from dataclasses import dataclass
-from threading import Thread
-
-
-@dataclass
-class DataPoint:
-    timestamp_us: int
-    angle_rad: float
-    force_n: float
-    moment_nm: float
-    stress_pa: float
-    rot_stiffness_nmpr: float
 
 
 def signum(x: float) -> int:
@@ -29,60 +19,52 @@ def div_or_inf(a: float, b: float) -> float:
         return signum(a) * signum(b) * float("inf")
 
 
+@dataclass
+class Data:
+    timestamps_us: list[int]
+    angles_rad: list[float]
+    forces_n: list[float]
+    moments_nm: list[float]
+    stresses_pa: list[float]
+    rot_stiffnesses_nmpr: list[float]
+
+
 class DataProcessor:
     def __init__(self, lever_arm_m: float, force_area_m2: float):
-        self._data = []
+        self._timestamps_us = []
+        self._angles_rad = []
+        self._forces_n = []
+        self._moments_nm = []
+        self._stresses_pa = []
+        self._rot_stiffnesses_nmpr = []
+
         self._lever_arm_m = lever_arm_m
         self._force_area_m2 = force_area_m2
 
-    def feed(self, timestamp_us: int, angle_rad: float, force_n: float):
+    def feed(self, measure: Measurement):
+        # TODO: is there an idiomatic way to destructure this
+        timestamp_us = measure.timestamp_us
+        force_n = measure.force_n
+        angle_rad = measure.angle_rad
+
         moment_nm = self._lever_arm_m * force_n
         stress_pa = force_n / self._force_area_m2
         rot_stiffness_nmpr = div_or_inf(moment_nm, angle_rad)
 
-        point = DataPoint(
-            timestamp_us, angle_rad, force_n, moment_nm, stress_pa, rot_stiffness_nmpr
+        self._timestamps_us.append(timestamp_us)
+        self._angles_rad.append(angle_rad)
+        self._forces_n.append(force_n)
+        self._moments_nm.append(moment_nm)
+        self._stresses_pa.append(stress_pa)
+        self._rot_stiffnesses_nmpr.append(rot_stiffness_nmpr)
+
+    @property
+    def data(self) -> Data:
+        return Data(
+            self._timestamps_us,
+            self._angles_rad,
+            self._forces_n,
+            self._moments_nm,
+            self._stresses_pa,
+            self._rot_stiffnesses_nmpr,
         )
-        self._data.append(point)
-
-    @property
-    def data(self) -> list[DataPoint]:
-        return copy.deepcopy(self._data)
-
-
-class DataWorker:
-    def __init__(self):
-        self._thread = Thread(target=self._work)
-        self._thread_is_started = False
-        self._is_working = False
-        # self._proc = DataProcessor()
-
-    def close(self):
-        if self._thread_is_started:
-            self._thread.join()
-
-    @property
-    def is_working(self) -> bool:
-        return self._is_working
-
-    def start(self):
-        self._ensure_thread_is_started()
-        # TODO
-
-    def _ensure_thread_is_started(self):
-        if not self._thread_is_started:
-            self._thread.start()
-            self._thread_is_started = True
-
-    def stop(self):
-        # TODO
-        pass
-
-    def _work(self):
-        # TODO
-        pass
-
-    @property
-    def data(self) -> list[DataPoint]:
-        # TODO
-        pass
