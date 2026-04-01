@@ -3,6 +3,7 @@ import serial.threaded
 from serial import Serial
 
 from abc import ABC, abstractmethod
+import copy
 from enum import Enum
 from threading import Thread
 import threading
@@ -115,10 +116,9 @@ class MessageSink:
         self._condvar = condvar
 
     def put(self, msg: Message):
-        self._lock.acquire()
-        self._queue.append(msg)
-        self._condvar.notify()
-        self._lock.release()
+        with self._lock:
+            self._queue.append(msg)
+            self._condvar.notify()
 
 
 class MessageLoop:
@@ -141,13 +141,15 @@ class MessageLoop:
         self._thread.join()
 
     def _run(self):
-        self._lock.acquire()
-
         while True:
-            while len(self._msg_queue) == 0:
-                self._condvar.wait()
+            with self._lock:
+                while len(self._msg_queue) == 0:
+                    self._condvar.wait()
 
-            for msg in reversed(self._msg_queue):
+                queue = copy.deepcopy(self._msg_queue)
+                self._msg_queue.clear()
+
+            for msg in reversed(queue):
                 type = msg.type
                 if type == MessageType.QUIT:
                     return
@@ -161,8 +163,6 @@ class MessageLoop:
                 else:
                     # TODO: throw exception or something?
                     pass
-
-            self._msg_queue.clear()
 
 
 class Protocol(serial.threaded.LineReader):
