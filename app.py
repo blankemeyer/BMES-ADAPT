@@ -28,16 +28,17 @@ class App:
     def run(self):
         self._ui.run()
 
-    def _notify_disconnect(self):
-        self._ui.notify_disconnect()
+    def notify_connection_made(self):
+        self._ui.notify_connection_made()
+
+    def notify_connection_lost(self):
+        self._ui.notify_connection_lost()
 
     def connect(self, port: str):
         self._arduino.connect(port)
-        self._ui.notify_connect()
 
     def disconnect(self):
         self._arduino.disconnect()
-        self._ui.notify_disconnect()
 
     def extend_actuator(self, duration_ms: int):
         self._send_command(ExtendCommand(duration_ms))

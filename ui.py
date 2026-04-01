@@ -574,11 +574,11 @@ class Ui:
         self._new_mat_name_entry.delete(0, tk.END)
         self._new_mat_value_entry.delete(0, tk.END)
 
-    def notify_connect(self):
+    def notify_connection_made(self):
         self._enable_arduino_ui()
         self._setup_disconnect_button()
 
-    def notify_disconnect(self):
+    def notify_connection_lost(self):
         self._disable_arduino_ui()
         self._setup_connect_button()
 

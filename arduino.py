@@ -3,8 +3,9 @@ import serial.threaded
 from serial import Serial
 
 from abc import ABC, abstractmethod
-from collections import deque
+from enum import Enum
 from threading import Thread
+import threading
 
 SERIAL_BAUD = 9600
 
@@ -36,17 +37,17 @@ class MotionCommand(Command):
 
     def operands(self) -> list[str]:
         return [str(self._duration_ms)]
-    
+
+
 class SetForce(Command):
     def __init__(self, force: float):
         self._force = force
 
     def operands(self) -> list[str]:
         return [str(self.force)]
-    
+
     def opcode(self) -> str:
         return "f"
-
 
 
 class ExtendCommand(MotionCommand):
@@ -70,68 +71,133 @@ class StopCommand(Command):
         return "s"
 
 
-class InputQueue:
-    def __init__(self):
-        self._deque = deque()
+class MessageType(Enum):
+    QUIT = 0
+    INCOMING_LINE = 1
+    CONNECTION_MADE = 2
+    CONNECTION_LOST = 3
 
-    def push_line(self, line: str):
-        self._deque.append(line)
 
-    def pop_line(self) -> str:
-        return self._deque.popleft()
+class Message:
+    def __init__(self, type: MessageType, body=None):
+        self._type = type
+        self._body = body
+
+    @property
+    def type(self) -> MessageType:
+        return self._type
+
+    @property
+    def body(self):
+        return self._body
+
+
+def QuitMessage() -> Message:
+    return Message(MessageType.QUIT)
+
+
+def IncomingLineMessage(line: str) -> Message:
+    return Message(MessageType.INCOMING_LINE, line)
+
+
+def ConnectionMadeMessage() -> Message:
+    return Message(MessageType.CONNECTION_MADE)
+
+
+def ConnectionLostMessage() -> Message:
+    return Message(MessageType.CONNECTION_LOST)
+
+
+class MessageSink:
+    def __init__(self, lock, queue, condvar):
+        self._lock = lock
+        self._queue = queue
+        self._condvar = condvar
+
+    def put(self, msg: Message):
+        self._lock.acquire()
+        self._queue.append(msg)
+        self._condvar.notify()
+        self._lock.release()
+
+
+class MessageLoop:
+    def __init__(self, arduino):
+        self._arduino = arduino
+        self._msg_queue = []
+        self._lock = threading.Lock()
+        self._condvar = threading.Condition(lock=self._lock)
+        self._sink = MessageSink(self._lock, self._msg_queue, self._condvar)
+        self._thread = Thread(target=self._run)
+
+    @property
+    def sink(self) -> MessageSink:
+        return self._sink
+
+    def start(self):
+        self._thread.start()
+
+    def join(self):
+        self._thread.join()
+
+    def _run(self):
+        self._lock.acquire()
+
+        while True:
+            while len(self._msg_queue) == 0:
+                self._condvar.wait()
+
+            for msg in reversed(self._msg_queue):
+                type = msg.type
+                if type == MessageType.QUIT:
+                    return
+                elif type == MessageType.INCOMING_LINE:
+                    # TODO
+                    pass
+                elif type == MessageType.CONNECTION_MADE:
+                    self._arduino.notify_connection_made()
+                elif type == MessageType.CONNECTION_LOST:
+                    self._arduino.notify_connection_lost()
+                else:
+                    # TODO: throw exception or something?
+                    pass
+
+            self._msg_queue.clear()
 
 
 class Protocol(serial.threaded.LineReader):
     TERMINATOR = b"\n"
 
-    def __init__(self, conn, input_queue: InputQueue):
+    def __init__(self, msg_sink: MessageSink):
         super().__init__()
-        self._conn = conn
-        self._input_queue = input_queue
+        self._msg_sink = msg_sink
 
     def connection_made(self, transport):
-        # TODO
         super().connection_made(transport)
+        self._msg_sink.put(ConnectionMadeMessage())
 
     def connection_lost(self, exc):
         super().connection_lost(exc)
-        self._conn._notify_lost()
+        self._msg_sink.put(ConnectionLostMessage())
 
     def handle_line(self, line: str):
-        self._input_queue.push_line(line)
-
-    @property
-    def has_connection(self) -> bool:
-        return self._has_conn
+        self._msg_sink.put(IncomingLineMessage(line))
 
 
 class Connection:
-    def __init__(self, arduino, port: str):
-        self._arduino = arduino
-        self._input_queue = InputQueue()
-
-        inst = Serial(port=port, baudrate=SERIAL_BAUD)
-        self._thread = serial.threaded.ReaderThread(
-            inst, lambda: Protocol(self, self._input_queue)
+    def __init__(self, msg_sink: MessageSink, port: str):
+        instance = Serial(port=port, baudrate=SERIAL_BAUD)
+        self._reader = serial.threaded.ReaderThread(
+            instance, lambda: Protocol(msg_sink)
         )
-        self._thread.start()
-        self._transport, self._proto = self._thread.connect()
-
-        self._is_valid = True
+        self._reader.start()
+        self._transport, self._proto = self._reader.connect()
 
     def close(self):
-        self._thread.close()
+        self._reader.close()
 
     def send_command(self, command: Command):
         self._proto.write_line(str(command))
-
-    def _notify_lost(self):
-        self._is_valid = False
-        self._arduino._notify_connection_lost()
-
-    @property
-    def is_valid(self) -> bool:
-        return self._is_valid
 
 
 class NoConnectionException(Exception):
@@ -147,25 +213,24 @@ class Arduino:
     def __init__(self, app):
         self._app = app
         self._conn = None
+        self._msg_loop = MessageLoop(self)
+        self._msg_loop.start()
 
     def close(self):
+        self._msg_loop.sink.put(QuitMessage())
         self.disconnect()
+        self._msg_loop.join()
 
     @property
     def is_connected(self) -> bool:
-        self._check_connection()
         return self._conn is not None
-
-    def _notify_connection_lost(self):
-        self.disconnect()
-        self._app._notify_disconnect()
 
     def connect(self, port: str):
         self.disconnect()
         self._connect(port)
 
     def _connect(self, port: str):
-        self._conn = Connection(self, port)
+        self._conn = Connection(self._msg_loop.sink, port)
 
     def disconnect(self):
         if self._conn is not None:
@@ -180,10 +245,12 @@ class Arduino:
         self._conn.send_command(command)
 
     def _ensure_connection(self):
-        self._check_connection()
         if self._conn is None:
             raise NoConnectionException()
 
-    def _check_connection(self):
-        # TODO
-        return
+    def notify_connection_made(self):
+        self._app.notify_connection_made()
+
+    def notify_connection_lost(self):
+        self._disconnect()
+        self._app.notify_connection_lost()
