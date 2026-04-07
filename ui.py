@@ -12,6 +12,7 @@ DEFAULT_DURATION_MS = 150
 MIN_DURATION_MS = 1
 MAX_DURATION_MS = 10700
 DURATION_INCREMENT_MS = 1
+KEY_HOLD_MOVE_DURATION_MS = 20000
 
 MIN_FORCE_LB = 1
 MAX_FORCE_LB = 50
@@ -264,6 +265,7 @@ class Ui:
             self._disable_arduino_ui()
 
         self._layout_root()
+        self._bind_actuator_keys()
 
     def _register_styles(self):
         self._estop_style = ttk.Style()
@@ -501,7 +503,7 @@ class Ui:
         ttk.Label(self._new_mat_frame, text="Name:").grid(row=0, column=0)
         self._new_mat_name_entry.grid(row=0, column=1)
         ttk.Label(self._new_mat_frame, text="Young's modulus (GPa):").grid(row=1, column=0)
-        self._new_mat_value_entry.grid(row=1, column=1)
+        self._new_mat_value_entry.grid(row=1, column=1) 
         self._add_mat_btn.grid(row=2, column=0, columnspan=2, pady=(5,0))
 
     def _layout_term_frame(self):
@@ -523,6 +525,57 @@ class Ui:
     def _browse_directory(self):
         self._dir_entry.set(filedialog.askdirectory())
 
+    def _bind_actuator_keys(self):
+        self._left_arrow_held = False
+        self._right_arrow_held = False
+        self._pid_active = False
+
+        self._root.bind_all("<KeyPress-Left>", self._on_left_press)
+        self._root.bind_all("<KeyPress-Right>", self._on_right_press)
+        self._root.bind_all("<KeyRelease-Left>", self._on_left_release)
+        self._root.bind_all("<KeyRelease-Right>", self._on_right_release)
+
+    def ignore_arrow_event(self, event):
+        is_text_widget = isinstance(event.widget, (tk.Entry, ttk.Entry, tk.Text, tk.Spinbox, ttk.Spinbox, tk.Listbox))
+        return is_text_widget or self._pid_active
+
+    def _on_left_press(self, event):
+        if self.ignore_arrow_event(event):
+            return
+        if self._left_arrow_held:
+            return
+        self._left_arrow_held = True
+        self._right_arrow_held = False
+        self._start_key_motion(extend=False)
+
+    def _on_right_press(self, event):
+        if self.ignore_arrow_event(event):
+            return
+        if self._right_arrow_held:
+            return
+        self._right_arrow_held = True
+        self._left_arrow_held = False
+        self._start_key_motion(extend=True)
+
+    def _on_left_release(self, event):
+        if self._left_arrow_held:
+            self._left_arrow_held = False
+            self._stop_key_motion()
+
+    def _on_right_release(self, event):
+        if self._right_arrow_held:
+            self._right_arrow_held = False
+            self._stop_key_motion()
+
+    def _start_key_motion(self, extend: bool):
+        if extend:
+            self._app.extend_actuator(KEY_HOLD_MOVE_DURATION_MS)
+        else:
+            self._app.retract_actuator(KEY_HOLD_MOVE_DURATION_MS)
+
+    def _stop_key_motion(self):
+        self._app.stop_actuator()
+
     def _extend_actuator(self):
         self._app.extend_actuator(self._duration_ms)
 
@@ -533,7 +586,7 @@ class Ui:
         self._app.stop_actuator()
 
     def _set_force(self):
-        # TODO
+        self._pid_active = True
         pass
 
     def _apply_material(self):
