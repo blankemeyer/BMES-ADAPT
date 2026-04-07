@@ -36,6 +36,17 @@ class MotionCommand(Command):
 
     def operands(self) -> list[str]:
         return [str(self._duration_ms)]
+    
+class SetForce(Command):
+    def __init__(self, force: float):
+        self._force = force
+
+    def operands(self) -> list[str]:
+        return [str(self.force)]
+    
+    def opcode(self) -> str:
+        return "f"
+
 
 
 class ExtendCommand(MotionCommand):
