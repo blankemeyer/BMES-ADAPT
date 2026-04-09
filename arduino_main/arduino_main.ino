@@ -24,7 +24,7 @@
 
 #define GYRO_ZERO_RATE_LEVEL_RAD_PER_MS -0.000012f
 
-#define DEG_PER_RAD 57.295779513082320876798154814105.f
+#define DEG_PER_RAD 57.295779513082320876798154814105f
 
 class InertialMeasurementUnit {
 public:
@@ -42,7 +42,8 @@ public:
 
     this->LSM6DS.getEvent(&accel, &gyro, &temp);
     Serial.println(gyro.gyro.x);
-    float AngularRateRadPerMs = (this->getRawGyroRate(gyro) / 1000.f) - GYRO_ZERO_RATE_LEVEL_RAD_PER_MS;
+    float AngularRateRadPerMs =
+        (this->getRawGyroRate(gyro) / 1000.f) - GYRO_ZERO_RATE_LEVEL_RAD_PER_MS;
     this->Angle += AngularRateRadPerMs * DtMs;
     Serial.println(this->Angle);
   }
@@ -50,9 +51,7 @@ public:
   float getAngle() { return this->Angle; }
 
 private:
-  float getRawGyroRate(sensors_event_t &gyro) {
-    return gyro.gyro.x;
-  }
+  float getRawGyroRate(sensors_event_t &gyro) { return gyro.gyro.x; }
 
   float Angle{0.f};
   Adafruit_LSM6DSOX LSM6DS;
@@ -221,13 +220,9 @@ void serveExtendCommand(char const *Args) { serveMotionCommand(Args, 1); }
 
 void serveRetractCommand(char const *Args) { serveMotionCommand(Args, 0); }
 
-void serveContinuousExtendCommand() {
-  LinAct.continuous(1);
-}
+void serveContinuousExtendCommand() { LinAct.continuous(1); }
 
-void serveContinuousRetractCommand() {
-  LinAct.continuous(0); 
-}
+void serveContinuousRetractCommand() { LinAct.continuous(0); }
 
 void serveStopCommand(char const *Args) { LinAct.stop(); }
 
@@ -249,10 +244,10 @@ void serveCommand(char const Name, char const *Args) {
     LinAct.startPid();
     break;
   case 'd':
-    serveContinuousExtendCommand(); 
-    break;  // moving right
-  case 'a': 
-    serveContinuousRetractCommand(); 
+    serveContinuousExtendCommand();
+    break; // moving right
+  case 'a':
+    serveContinuousRetractCommand();
     break; // moving left
   }
 }
