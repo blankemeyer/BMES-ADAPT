@@ -113,6 +113,8 @@ private:
 /// \brief The linear actuator.
 LinearActuator LinAct;
 
+float ForceSetpointLb = 0.f;
+
 struct Angles {
   float angleX;
   float angleY;
@@ -234,6 +236,14 @@ void serveMotionCommand(char const *Args, int Dir) {
   LinAct.move(DurationMs, Dir);
 }
 
+void serveSetForceCommand(char const *Args) {
+  float ForceLb;
+  if (sscanf(Args, "%f", &ForceLb) != 1)
+    return;
+
+  ForceSetpointLb = ForceLb;
+}
+
 void serveExtendCommand(char const *Args) { serveMotionCommand(Args, 1); }
 
 void serveRetractCommand(char const *Args) { serveMotionCommand(Args, 0); }
@@ -257,6 +267,9 @@ void serveCommand(char const Name, char const *Args) {
   case 'p':
     LinAct.startPid();
     break;
+  case 'f':
+    serveSetForceCommand(Args);
+    break;
   }
 }
 
@@ -279,7 +292,6 @@ float pid(float MeasuredForce) {
   static float PreviousError = 0;
   static float Integral = 0;
   static unsigned long PreviousTime = 0;
-  static float Setpoint = 1;
   static float Kp = 1;
   static float Ki = 0;
   static float Kd = 0;
@@ -289,7 +301,7 @@ float pid(float MeasuredForce) {
   if (Dt == 0.f)
     Dt = 1.f;
 
-  float Error = Setpoint - MeasuredForce;
+  float Error = ForceSetpointLb - MeasuredForce;
   float Proportional = Error;
   Integral += Error * Dt;
   float Derivative = (Error - PreviousError) / Dt;
