@@ -381,14 +381,10 @@ class EventLoop:
 
                 match event.type:
                     case EventType.QUIT:
-                        if self._ctx is not None:
-                            self._ctx.close()
-
+                        self._close_any_context()
                         return
                     case EventType.OPEN_CONTEXT:
-                        if self._ctx is not None:
-                            self._ctx.close()
-
+                        self._close_any_context()
                         self._ctx = event.body
                         self._ctx.start()
                     case EventType.CLOSE_CONTEXT:
@@ -424,6 +420,10 @@ class EventLoop:
                         kind = event.body
                         self._arduino.notify_state(kind)
 
+    def _close_any_context(self):
+        if self._ctx is not None:
+            self._ctx.close()
+
     def _with_context(self, event, f):
         if self._ctx is None:
             LOGGER.debug(f"ignoring event without context: {event}")
@@ -436,6 +436,12 @@ class Arduino:
         self._app = app
         self._event_loop = EventLoop(self)
 
+    def __enter__(self):
+        self.start()
+
+    def __exit__(self, exc_type, exc, exc_traceback):
+        self.close()
+
     def start(self):
         self._event_loop.start()
 
@@ -444,7 +450,7 @@ class Arduino:
         LOGGER.info("joining event loop thread")
         self._event_loop.join()
 
-    def request_connect(self, port: str):
+    def connect(self, port: str):
         instance = Serial(port=port, baudrate=SERIAL_BAUD)
         reader = serial.threaded.ReaderThread(
             instance, lambda: Protocol(self._event_loop.sink)
@@ -452,7 +458,7 @@ class Arduino:
         ctx = Context(reader, self._event_loop.sink)
         self._event_loop.sink.publish(OpenContextEvent(ctx))
 
-    def request_disconnect(self):
+    def disconnect(self):
         self._event_loop.sink.publish(CloseContextEvent())
 
     def send_command(self, cmd: Command):

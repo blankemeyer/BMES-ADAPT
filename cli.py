@@ -1,3 +1,6 @@
+import arduino
+from driver import Driver
+
 from argparse import ArgumentParser
 from dataclasses import dataclass
 import logging
@@ -31,7 +34,7 @@ def parse_log_level(parser: ArgumentParser, s: str) -> int:
 
 
 def parse_args() -> Args:
-    parser = ArgumentParser(description="ADAPT control panel")
+    parser = ArgumentParser(description="ADAPT client")
     parser.add_argument("--log-level")
     ns = parser.parse_args()
 
@@ -40,3 +43,22 @@ def parse_args() -> Args:
         log_level = parse_log_level(parser, ns.log_level)
 
     return Args(log_level)
+
+
+class Cli(Driver):
+    def run(self):
+        while True:
+            # TODO
+            pass
+
+    def notify_measurement(self, measure: arduino.Measurement):
+        pass
+
+    def notify_connection_made(self):
+        pass
+
+    def notify_connection_lost(self):
+        pass
+
+    def notify_arduino_state(self, kind: arduino.StateKind):
+        pass

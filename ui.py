@@ -1,5 +1,7 @@
+from app import App
 import arduino
-from data import Data
+from data import DataProcessor
+from driver import Driver
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
@@ -72,7 +74,6 @@ class Plot(Widget):
         self._ax.set_ylabel(self._y_label)
 
     def clear(self):
-        # TODO: does this work
         self._ax.clear()
         self._canvas.draw()
 
@@ -229,7 +230,7 @@ class ConnectDialog:
     def _connect(self):
         (item,) = self._port_tree.selection()
         port = self._port_tree.item(item, option="text")
-        self._app.request_connect(port)
+        self._app.connect(port)
         self.close()
 
     def close(self):
@@ -265,10 +266,12 @@ class Notes(Widget):
         self._text.grid(**kwargs)
 
 
-class Ui:
-    def __init__(self, app, init_state: InitialState):
+class Ui(Driver):
+    def __init__(self, app: App, init_state: InitialState):
         self._app = app
         self._root = Tk()
+        # TODO
+        self._data_proc = DataProcessor(lever_arm_m=0, force_area_m2=0)
         self._register_styles()
         self._init_root(app, init_state)
         if not init_state.have_connection:
@@ -284,7 +287,7 @@ class Ui:
         self._connect_style = ttk.Style()
         self._connect_style.configure("Connect.TButton", background="orange")
 
-    def _init_root(self, app, init_state):
+    def _init_root(self, app: App, init_state):
         self._root.title("Data Visualizer")
         self._root.geometry("1000x1500")
         self._root.minsize(750, 400)
@@ -301,7 +304,7 @@ class Ui:
         self._init_body_frame(app, init_state)
         self._init_term_frame()
 
-    def _init_top_frame(self, app, init_state: InitialState):
+    def _init_top_frame(self, app: App, init_state: InitialState):
         self._dir_entry = DirectoryEntry(self._top_frame)
         self._browse_btn = ttk.Button(
             self._top_frame, text="Browse...", command=self._browse_directory
@@ -323,7 +326,7 @@ class Ui:
         else:
             self._setup_connect_button()
 
-    def _init_body_frame(self, app, init_state: InitialState):
+    def _init_body_frame(self, app: App, init_state: InitialState):
         self._paned = ttk.PanedWindow(self._body_frame, orient=tk.HORIZONTAL)
         self._data_frame = ttk.LabelFrame(self._paned, text="Data Collection")
         self._right_frame = ttk.Frame(self._paned, width=100)
@@ -335,7 +338,7 @@ class Ui:
         self._init_data_frame(app)
         self._init_right_frame(init_state)
 
-    def _init_data_frame(self, app):
+    def _init_data_frame(self, app: App):
         self._am_plot = AngleMomentPlot(self._data_frame, FIGURE_WIDTH, FIGURE_HEIGHT)
         self._ss_plot = StrainStressPlot(self._data_frame, FIGURE_WIDTH, FIGURE_HEIGHT)
         self._data_ctl_frame = ttk.Frame(self._data_frame)
@@ -350,7 +353,7 @@ class Ui:
 
         self._setup_start_button()
 
-    def _init_right_frame(self, init_state):
+    def _init_right_frame(self, init_state: InitialState):
         self._actuator_frame = ttk.LabelFrame(self._right_frame, text="Actuator")
         self._youngs_frame = ttk.LabelFrame(self._right_frame, text="Young's Modulus")
         self._notes_frame = ttk.LabelFrame(self._right_frame, text="Notes")
@@ -538,6 +541,7 @@ class Ui:
         )
 
     def run(self):
+        self._app.attach_driver(self)
         self._root.mainloop()
 
     def show_export_success_msg(self, prefix):
@@ -590,7 +594,8 @@ class Ui:
         self._new_mat_name_entry.delete(0, tk.END)
         self._new_mat_value_entry.delete(0, tk.END)
 
-    def notify_new_data(self):
+    def notify_measurement(self, measure: arduino.Measurement):
+        self._data_proc.feed(measure)
         self._root.event_generate("<<NewData>>")
 
     def notify_arduino_state(self, kind: arduino.StateKind):
@@ -604,7 +609,7 @@ class Ui:
         self._root.event_generate("<<ConnectionLost>>")
 
     def _handle_new_data(self):
-        data = self._app.data
+        data = self._data_proc.data
         self._am_plot.update(data.angles_rad, data.moments_nm)
         # TODO
         # self._ss_plot.update(data.stresses_pa, data.strains)
@@ -678,14 +683,14 @@ class Ui:
     def _close(self):
         # Detach ourself from the application so that the Arduino cannot
         # generate Tcl events after Tk has shutdown.
-        self._app.detach_ui()
-        # Ask the Arduino event loop thread to quit.
+        self._app.detach_driver()
         self._root.quit()
 
     def _disconnect(self):
-        self._app.request_disconnect()
+        self._app.disconnect()
 
     def _start_data_collection(self):
+        self._data_proc.clear()
         self._app.start_data_collection()
         self._setup_stop_button()
 
@@ -694,9 +699,9 @@ class Ui:
         self._setup_start_button()
 
     def _clear_data(self):
+        self._data_proc.clear()
         self._am_plot.clear()
         self._ss_plot.clear()
-        self._app.clear_data()
 
     def get_notes(self) -> str:
         return self._notes.get_notes()
