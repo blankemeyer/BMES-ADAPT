@@ -59,10 +59,12 @@ class Plot(Widget):
 
     def update(self, x_data, y_data):
         self._ax.clear()
-        self._ax.plot(x_data, y_data, marker='.')
-        self._set_labels()
-        self._ax.set_xlim(min(x_data) - 2, max(x_data) + 2)
-        self._ax.set_ylim(min(y_data) - 0.2, max(y_data) + 0.2)
+        if len(x_data) > 0:
+            self._ax.plot(x_data, y_data, marker='.')
+            self._set_labels()
+            self._ax.set_xlim(min(x_data) - 2, max(x_data) + 2)
+            self._ax.set_ylim(min(y_data) - 0.2, max(y_data) + 0.2)
+
         self._canvas.draw()
 
     def _set_labels(self):
@@ -603,13 +605,9 @@ class Ui:
 
     def _handle_new_data(self):
         data = self._app.data
-        if data.count == 0:
-            self._am_plot.clear()
-            self._ss_plot.clear()
-        else:
-            self._am_plot.update(data.angles_rad, data.moments_nm)
-            # TODO
-            # self._ss_plot.update(data.stresses_pa, data.strains)
+        self._am_plot.update(data.angles_rad, data.moments_nm)
+        # TODO
+        # self._ss_plot.update(data.stresses_pa, data.strains)
 
     def _handle_connection_made(self):
         self._setup_disconnect_button()
