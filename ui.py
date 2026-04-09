@@ -227,7 +227,7 @@ class ConnectDialog:
     def _connect(self):
         (item,) = self._port_tree.selection()
         port = self._port_tree.item(item, option="text")
-        self._app.connect(port)
+        self._app.request_connect(port)
         self.close()
 
     def close(self):
@@ -273,6 +273,7 @@ class Ui:
             self._disable_arduino_ui()
 
         self._layout_root()
+        self._register_event_handlers()
 
     def _register_styles(self):
         self._estop_style = ttk.Style()
@@ -288,7 +289,7 @@ class Ui:
         self._root.resizable(width=True, height=True)
         self._root.grid_rowconfigure(1, weight=0)
         self._root.grid_columnconfigure(1, weight=0)
-        self._root.protocol("WM_DELETE_WINDOW", self._app.close)
+        self._root.protocol("WM_DELETE_WINDOW", self._close)
 
         self._top_frame = ttk.Frame(self._root)
         self._body_frame = ttk.Frame(self._root)
@@ -342,7 +343,7 @@ class Ui:
     def _init_data_ctl_frame(self):
         self._data_toggle = ttk.Button(self._data_ctl_frame)
         self._clear_btn = ttk.Button(
-            self._data_ctl_frame, text="Clear", command=self._clear_plots
+            self._data_ctl_frame, text="Clear", command=self._clear_data
         )
 
         self._setup_start_button()
@@ -525,8 +526,14 @@ class Ui:
         self._send_btn.pack(side=tk.RIGHT)
         self._cmd_entry.pack(side=tk.RIGHT, fill=tk.X, expand=True)
 
-    def close(self):
-        self._root.quit()
+    def _register_event_handlers(self):
+        self._root.bind("<<NewData>>", lambda _event: self._handle_new_data())
+        self._root.bind(
+            "<<ConnectionMade>>", lambda _event: self._handle_connection_made()
+        )
+        self._root.bind(
+            "<<ConnectionLost>>", lambda _event: self._handle_connection_lost()
+        )
 
     def run(self):
         self._root.mainloop()
@@ -581,22 +588,38 @@ class Ui:
         self._new_mat_name_entry.delete(0, tk.END)
         self._new_mat_value_entry.delete(0, tk.END)
 
-    def notify_new_data(self, data: Data):
-        self._am_plot.update(data.angles_rad, data.moments_nm)
-        # TODO
-        # self._ss_plot.update(data.stresses_pa, data.strains)
+    def notify_new_data(self):
+        self._root.event_generate("<<NewData>>")
 
     def notify_arduino_state(self, kind: arduino.StateKind):
         # TODO
-        print(kind)
+        pass
 
     def notify_connection_made(self):
-        self._enable_arduino_ui()
-        self._setup_disconnect_button()
+        self._root.event_generate("<<ConnectionMade>>")
 
     def notify_connection_lost(self):
+        self._root.event_generate("<<ConnectionLost>>")
+
+    def _handle_new_data(self):
+        data = self._app.data
+        if data.count == 0:
+            self._am_plot.clear()
+            self._ss_plot.clear()
+        else:
+            self._am_plot.update(data.angles_rad, data.moments_nm)
+            # TODO
+            # self._ss_plot.update(data.stresses_pa, data.strains)
+
+    def _handle_connection_made(self):
+        self._setup_disconnect_button()
+        self._setup_start_button()
+        self._enable_arduino_ui()
+
+    def _handle_connection_lost(self):
         self._disable_arduino_ui()
         self._setup_connect_button()
+        self._setup_start_button()
 
     def _setup_connect_button(self):
         self._conn_toggle.configure(text="Connect...")
@@ -654,8 +677,15 @@ class Ui:
     def _show_connect_dialog(self):
         ConnectDialog(self._root, self._app).run()
 
+    def _close(self):
+        # Detach ourself from the application so that the Arduino cannot
+        # generate Tcl events after Tk has shutdown.
+        self._app.detach_ui()
+        # Ask the Arduino event loop thread to quit.
+        self._root.quit()
+
     def _disconnect(self):
-        self._app.disconnect()
+        self._app.request_disconnect()
 
     def _start_data_collection(self):
         self._app.start_data_collection()
@@ -665,9 +695,10 @@ class Ui:
         self._app.stop_data_collection()
         self._setup_start_button()
 
-    def _clear_plots(self):
+    def _clear_data(self):
         self._am_plot.clear()
         self._ss_plot.clear()
+        self._app.clear_data()
 
     def get_notes(self) -> str:
         return self._notes.get_notes()

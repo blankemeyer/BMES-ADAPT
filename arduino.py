@@ -3,9 +3,9 @@ import serial.threaded
 from serial import Serial
 
 from abc import ABC, abstractmethod
-import copy
 from dataclasses import dataclass
-from enum import Enum
+from enum import Enum, StrEnum
+import logging
 from threading import Thread
 import threading
 from typing import Any
@@ -13,6 +13,8 @@ from typing import Any
 SERIAL_BAUD = 9600
 
 NEWTONS_PER_LBF = 4.44822
+
+LOGGER = logging.getLogger(__name__)
 
 
 class CalibrationException(Exception):
@@ -44,7 +46,7 @@ def parse_measurement(line: str) -> Measurement:
     return Measurement(timestamp_us, angle_rad, force_n)
 
 
-class Opcode(Enum):
+class Opcode(StrEnum):
     MEASURE = "g"
     SET_FORCE = "f"
     EXTEND = "e"
@@ -111,13 +113,13 @@ class ReadyState(State):
             #       unless it's a measurement
             return
 
-        if self._measure_continuously:
+        if self._measure_continuously and self._pending_measures == 1:
             ctx.write_command(MeasureCommand())
         else:
             self._pending_measures -= 1
 
         measure = parse_measurement(line)
-        ctx.notify_measurement(measure)
+        ctx.event_sink.publish(MeasurementEvent(measure))
 
     def enable_continuous_measurement(self, ctx):
         self._measure_continuously = True
@@ -225,15 +227,30 @@ class EventType(Enum):
     COMMAND = 2
     CONNECTION_MADE = 3
     CONNECTION_LOST = 4
-    STATE = 5
-    ENABLE_CONTINUOUS_MEASUREMENT = 6
-    DISABLE_CONTINUOUS_MEASUREMENT = 7
+    ENABLE_CONTINUOUS_MEASUREMENT = 5
+    DISABLE_CONTINUOUS_MEASUREMENT = 6
+    OPEN_CONTEXT = 7
+    CLOSE_CONTEXT = 8
+    MEASUREMENT = 9
+    STATE = 10
 
 
 @dataclass
 class Event:
     type: EventType
     body: Any = None
+
+
+class EventSink:
+    def __init__(self, lock, queue, condvar):
+        self._lock = lock
+        self._queue = queue
+        self._condvar = condvar
+
+    def publish(self, event: Event):
+        with self._lock:
+            self._queue.append(event)
+            self._condvar.notify()
 
 
 def QuitEvent() -> Event:
@@ -256,10 +273,6 @@ def ConnectionLostEvent() -> Event:
     return Event(EventType.CONNECTION_LOST)
 
 
-def StateEvent(kind: StateKind) -> Event:
-    return Event(EventType.STATE, kind)
-
-
 def EnableContinuousMeasurementEvent() -> Event:
     return Event(EventType.ENABLE_CONTINUOUS_MEASUREMENT)
 
@@ -268,16 +281,20 @@ def DisableContinuousMeasurementEvent() -> Event:
     return Event(EventType.DISABLE_CONTINUOUS_MEASUREMENT)
 
 
-class EventSink:
-    def __init__(self, lock, queue, condvar):
-        self._lock = lock
-        self._queue = queue
-        self._condvar = condvar
+def OpenContextEvent(ctx) -> Event:
+    return Event(EventType.OPEN_CONTEXT, ctx)
 
-    def publish(self, event: Event):
-        with self._lock:
-            self._queue.append(event)
-            self._condvar.notify()
+
+def CloseContextEvent() -> Event:
+    return Event(EventType.CLOSE_CONTEXT)
+
+
+def MeasurementEvent(measure: Measurement) -> Event:
+    return Event(EventType.MEASUREMENT, measure)
+
+
+def StateEvent(kind: StateKind) -> Event:
+    return Event(EventType.STATE, kind)
 
 
 class Protocol(serial.threaded.LineReader):
@@ -300,15 +317,26 @@ class Protocol(serial.threaded.LineReader):
 
 
 class Context:
-    def __init__(self, arduino, event_sink: EventSink, proto: Protocol):
+    def __init__(self, reader, event_sink: EventSink):
         self._state = SetupState()
-        self._arduino = arduino
+        self._reader = reader
         self._event_sink = event_sink
-        self._proto = proto
+
+    def start(self):
+        self._reader.start()
+        LOGGER.info("awaiting connection")
+        self._trans, self._proto = self._reader.connect()
+
+    def close(self):
+        self._reader.close()
 
     @property
     def state(self) -> State:
         return self._state
+
+    @property
+    def event_sink(self) -> EventSink:
+        return self._event_sink
 
     @state.setter
     def state(self, state: State):
@@ -318,9 +346,6 @@ class Context:
     def write_command(self, cmd: Command):
         self._proto.write_line(str(cmd))
 
-    def notify_measurement(self, measure: Measurement):
-        self._arduino.notify_measurement(measure)
-
 
 class EventLoop:
     def __init__(self, arduino):
@@ -328,9 +353,9 @@ class EventLoop:
         self._ctx = None
         self._queue = []
         self._lock = threading.Lock()
-        self._condvar = threading.Condition(lock=self._lock)
-        self._sink = EventSink(self._lock, self._queue, self._condvar)
-        self._thread = Thread(target=self._run)
+        self._pub_condvar = threading.Condition(lock=self._lock)
+        self._sink = EventSink(self._lock, self._queue, self._pub_condvar)
+        self._thread = Thread(target=self._run, name="Event loop")
 
     @property
     def sink(self) -> EventSink:
@@ -342,122 +367,102 @@ class EventLoop:
     def join(self):
         self._thread.join()
 
-    def set_context(self, ctx: Context):
-        with self._lock:
-            self._ctx = ctx
-
-    def unset_context(self):
-        with self._lock:
-            self._ctx = None
-
     def _run(self):
         while True:
             with self._lock:
                 while len(self._queue) == 0:
-                    self._condvar.wait()
+                    self._pub_condvar.wait()
 
-                queue = copy.deepcopy(self._queue)
+                queue = self._queue[:]
                 self._queue.clear()
 
             for event in queue:
-                type = event.type
-                if type == EventType.QUIT:
-                    return
-                elif type == EventType.CONNECTION_MADE:
-                    self._arduino.notify_connection_made()
-                elif type == EventType.CONNECTION_LOST:
-                    self._arduino.notify_connection_lost()
-                elif type == EventType.STATE:
-                    kind = event.body
-                    self._arduino.notify_state(kind)
-                elif type == EventType.INCOMING_LINE:
-                    line = event.body
-                    with self._lock:
-                        ctx = self._ctx
-                    if ctx is not None:
-                        ctx.state.handle_incoming_line(ctx, line)
-                elif type == EventType.COMMAND:
-                    cmd = event.body
-                    with self._lock:
-                        ctx = self._ctx
-                    if ctx is None:
-                        # TODO: exception
-                        pass
-                    else:
-                        ctx.state.send_command(ctx, cmd)
-                elif type == EventType.ENABLE_CONTINUOUS_MEASUREMENT:
-                    with self._lock:
-                        ctx = self._ctx
-                    if ctx is None:
-                        # TODO: exception
-                        pass
-                    else:
-                        ctx.state.enable_continuous_measurement(ctx)
-                elif type == EventType.DISABLE_CONTINUOUS_MEASUREMENT:
-                    with self._lock:
-                        ctx = self._ctx
-                    if ctx is None:
-                        # TODO: exception
-                        pass
-                    else:
-                        ctx.state.disable_continuous_measurement(ctx)
-                else:
-                    # TODO: throw exception or something?
-                    pass
+                LOGGER.info(f"event loop received {event}")
+
+                match event.type:
+                    case EventType.QUIT:
+                        if self._ctx is not None:
+                            self._ctx.close()
+
+                        return
+                    case EventType.OPEN_CONTEXT:
+                        if self._ctx is not None:
+                            self._ctx.close()
+
+                        self._ctx = event.body
+                        self._ctx.start()
+                    case EventType.CLOSE_CONTEXT:
+                        self._with_context(event, lambda ctx: ctx.close())
+                    case EventType.CONNECTION_MADE:
+                        self._arduino.notify_connection_made()
+                    case EventType.CONNECTION_LOST:
+                        self._arduino.notify_connection_lost()
+                    case EventType.INCOMING_LINE:
+                        line = event.body
+                        self._with_context(
+                            event, lambda ctx: ctx.state.handle_incoming_line(ctx, line)
+                        )
+                    case EventType.COMMAND:
+                        cmd = event.body
+                        self._with_context(
+                            event, lambda ctx: ctx.state.send_command(ctx, cmd)
+                        )
+                    case EventType.ENABLE_CONTINUOUS_MEASUREMENT:
+                        self._with_context(
+                            event,
+                            lambda ctx: ctx.state.enable_continuous_measurement(ctx),
+                        )
+                    case EventType.DISABLE_CONTINUOUS_MEASUREMENT:
+                        self._with_context(
+                            event,
+                            lambda ctx: ctx.state.disable_continuous_measurement(ctx),
+                        )
+                    case EventType.MEASUREMENT:
+                        measure = event.body
+                        self._arduino.notify_measurement(measure)
+                    case EventType.STATE:
+                        kind = event.body
+                        self._arduino.notify_state(kind)
+
+    def _with_context(self, event, f):
+        if self._ctx is None:
+            LOGGER.debug(f"ignoring event without context: {event}")
+        else:
+            f(self._ctx)
 
 
 class Arduino:
     def __init__(self, app):
         self._app = app
-        self._reader = None
         self._event_loop = EventLoop(self)
+
+    def start(self):
         self._event_loop.start()
 
     def close(self):
         self._event_loop.sink.publish(QuitEvent())
-        self.disconnect()
+        LOGGER.info("joining event loop thread")
         self._event_loop.join()
 
-    @property
-    def is_connected(self) -> bool:
-        return self._reader is not None
-
-    def connect(self, port: str):
-        self.disconnect()
-        self._connect(port)
-
-    def _connect(self, port: str):
-        proto = Protocol(self._event_loop.sink)
-        ctx = Context(self, self._event_loop.sink, proto)
+    def request_connect(self, port: str):
         instance = Serial(port=port, baudrate=SERIAL_BAUD)
-        self._reader = serial.threaded.ReaderThread(instance, lambda: proto)
-        self._event_loop.set_context(ctx)
-        self._reader.start()
+        reader = serial.threaded.ReaderThread(
+            instance, lambda: Protocol(self._event_loop.sink)
+        )
+        ctx = Context(reader, self._event_loop.sink)
+        self._event_loop.sink.publish(OpenContextEvent(ctx))
 
-    def disconnect(self):
-        if self._reader is not None:
-            self._disconnect()
-
-    def _disconnect(self):
-        self._event_loop.unset_context()
-        self._reader.close()
-        self._reader = None
+    def request_disconnect(self):
+        self._event_loop.sink.publish(CloseContextEvent())
 
     def send_command(self, cmd: Command):
-        self._ensure_connection()
         self._event_loop.sink.publish(CommandEvent(cmd))
 
     def enable_continuous_measurement(self):
-        self._ensure_connection()
         self._event_loop.sink.publish(EnableContinuousMeasurementEvent())
 
     def disable_continuous_measurement(self):
-        self._ensure_connection()
         self._event_loop.sink.publish(DisableContinuousMeasurementEvent())
-
-    def _ensure_connection(self):
-        if self._reader is None:
-            raise NoConnectionException()
 
     def notify_measurement(self, measure: Measurement):
         self._app.notify_measurement(measure)
@@ -466,7 +471,6 @@ class Arduino:
         self._app.notify_connection_made()
 
     def notify_connection_lost(self):
-        self._disconnect()
         self._app.notify_connection_lost()
 
     def notify_state(self, kind: StateKind):
