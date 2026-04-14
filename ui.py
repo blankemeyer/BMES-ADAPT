@@ -52,15 +52,19 @@ class Plot(Widget):
         self._canvas = FigureCanvasTkAgg(self._fig, master=master)
         self._x_label = kwargs["x_label"]
         self._y_label = kwargs["y_label"]
+        self._set_labels()
 
     def update(self, x_data, y_data):
         self._ax.clear()
         self._ax.scatter(x_data, y_data)
-        self._ax.set_xlabel(self._x_label)
-        self._ax.set_ylabel(self._y_label)
+        self._set_labels()
         self._ax.set_xlim(min(x_data) - 2, max(x_data) + 2)
         self._ax.set_ylim(min(y_data) - 0.2, max(y_data) + 0.2)
         self._canvas.draw()
+
+    def _set_labels(self):
+        self._ax.set_xlabel(self._x_label)
+        self._ax.set_ylabel(self._y_label)
 
     def clear(self):
         # TODO: does this work
@@ -274,9 +278,11 @@ class Ui:
 
     def _init_root(self, app, init_state):
         self._root.title("Data Visualizer")
+        self._root.geometry("1000x1500")
+        self._root.minsize(750, 400)
         self._root.resizable(width=True, height=True)
-        self._root.grid_rowconfigure(1, weight=1)
-        self._root.grid_columnconfigure(1, weight=1)
+        self._root.grid_rowconfigure(1, weight=0)
+        self._root.grid_columnconfigure(1, weight=0)
         self._root.protocol("WM_DELETE_WINDOW", self._app.close)
 
         self._top_frame = ttk.Frame(self._root)
@@ -300,6 +306,9 @@ class Ui:
 
         self._init_conn_toggle(init_state)
 
+    def _layout_body_frame(self):
+        self._paned.pack(fill=tk.BOTH, expand=True)
+
     def _init_conn_toggle(self, init_state: InitialState):
         if init_state.have_connection:
             self._setup_disconnect_button()
@@ -307,12 +316,14 @@ class Ui:
             self._setup_connect_button()
 
     def _init_body_frame(self, app, init_state: InitialState):
-        self._paned = ttk.PanedWindow(self._root, orient=tk.HORIZONTAL)
+        self._paned = ttk.PanedWindow(self._body_frame, orient=tk.HORIZONTAL)
         self._data_frame = ttk.LabelFrame(self._paned, text="Data Collection")
-        self._right_frame = ttk.Frame(self._paned)
+        self._right_frame = ttk.Frame(self._paned, width=100)
+        self._right_frame.grid(row=0, column=0, sticky="nsew")
+
 
         self._paned.add(self._data_frame, weight=1)
-        self._paned.add(self._right_frame, weight=1)
+        self._paned.add(self._right_frame, weight=0)
 
         self._init_data_frame(app)
         self._init_right_frame(init_state)
@@ -335,7 +346,6 @@ class Ui:
     def _init_right_frame(self, init_state):
         self._actuator_frame = ttk.LabelFrame(self._right_frame, text="Actuator")
         self._youngs_frame = ttk.LabelFrame(self._right_frame, text="Young's Modulus")
-        # notes area below actuator
         self._notes_frame = ttk.LabelFrame(self._right_frame, text="Notes")
         self._notes = Notes(self._notes_frame)
 
@@ -414,7 +424,7 @@ class Ui:
 
     def _layout_root(self):
         self._top_frame.pack(side=tk.TOP, fill=tk.X)
-        self._body_frame.pack(side=tk.TOP, fill=tk.X, expand=True)
+        self._body_frame.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
         self._term_frame.pack(side=tk.BOTTOM, fill=tk.X)
 
         self._layout_top_frame()
@@ -438,8 +448,8 @@ class Ui:
 
     def _layout_data_frame(self):
         self._data_ctl_frame.pack(side=tk.TOP, fill=tk.X)
-        self._am_plot.pack(side=tk.TOP)
-        self._ss_plot.pack(side=tk.TOP)
+        self._am_plot.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
+        self._ss_plot.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
 
         self._layout_data_ctl_frame()
 
@@ -448,9 +458,12 @@ class Ui:
         self._data_toggle.pack(side=tk.RIGHT)
 
     def _layout_right_frame(self):
-        self._youngs_frame.pack(side=tk.TOP, fill=tk.X, expand=True)
-        self._actuator_frame.pack(side=tk.TOP, fill=tk.X, expand=True)
-        self._notes_frame.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
+        #self._youngs_frame.pack(side=tk.TOP, fill=tk.X, expand=True)
+        #self._actuator_frame.pack(side=tk.TOP, fill=tk.X, expand=True)
+        #self._notes_frame.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
+        self._youngs_frame.pack(side=tk.TOP, padx=5, pady=2)
+        self._actuator_frame.pack(side=tk.TOP, padx=5, pady=2)
+        self._notes_frame.pack(side=tk.TOP, padx=5, pady=2)
         
         self._layout_actuator_frame()
         self._layout_youngs_frame()
@@ -533,9 +546,11 @@ class Ui:
         self._app.stop_actuator()
 
     def _set_force(self):
-        # TODO
+        force = float(self._force_spinbox.get())
+        self._app.set_force(force)
         pass
 
+    
     def _apply_material(self):
         mat = self._mat_listbox.get()
         if not mat or mat not in YOUNGS_MODULUS_MAP:

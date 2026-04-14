@@ -55,6 +55,7 @@ class ExportManager:
     def __init__(self):
         self._csv_exporter = CSVExporter()
         self._pdf_exporter = PDFExporter()
+        self._notes_exporter = NotesExporter()
 
     def export_csv(self, name, data: list[DataPoint]):
         self._csv_exporter.export(name, data)
