@@ -151,6 +151,8 @@ class MaterialListbox(Widget):
 
     def _refresh(self):
         self._listbox.delete(0, tk.END)
+        max_width = max((len(mat) for mat in YOUNGS_MODULUS_MAP.keys()), default=20)
+        self._listbox.config(width=max(max_width + 2, 20))
         for mat in YOUNGS_MODULUS_MAP.keys():
             self._listbox.insert(tk.END, mat)
 
@@ -259,6 +261,7 @@ class Ui:
     def __init__(self, app, init_state: InitialState):
         self._app = app
         self._root = Tk()
+        self._use_arrow_keys = tk.BooleanVar(master=self._root, value=True)
         self._register_styles()
         self._init_root(app, init_state)
         if not init_state.have_connection:
@@ -273,6 +276,24 @@ class Ui:
 
         self._connect_style = ttk.Style()
         self._connect_style.configure("Connect.TButton", background="orange")
+
+        self._actuator_section_style = ttk.Style()
+        self._actuator_section_style.configure(
+            "ActuatorSection.TLabelframe",
+            background="#f8f8f8",
+        )
+        self._actuator_section_style.configure(
+            "ActuatorSection.TLabelframe.Label",
+            background="#f8f8f8",
+        )
+        self._actuator_section_style.configure(
+            "SelectedActuatorSection.TLabelframe",
+            background="#e8f0ff",
+        )
+        self._actuator_section_style.configure(
+            "SelectedActuatorSection.TLabelframe.Label",
+            background="#e8f0ff",
+        )
 
     def _init_root(self, app, init_state):
         self._root.title("Data Visualizer")
@@ -351,17 +372,38 @@ class Ui:
         self._init_youngs_frame()
 
     def _init_actuator_frame(self):
-        self._pid_frame = ttk.LabelFrame(self._actuator_frame, text="PID")
-        self._manual_frame = ttk.LabelFrame(self._actuator_frame, text="Manual")
+        self._pid_frame = ttk.LabelFrame(
+            self._actuator_frame,
+            text="PID",
+            style="ActuatorSection.TLabelframe",
+        )
+        self._manual_frame = ttk.LabelFrame(
+            self._actuator_frame,
+            text="Timed Control",
+            style="ActuatorSection.TLabelframe",
+        )
+        self._arrow_frame = ttk.LabelFrame(
+            self._actuator_frame,
+            text="Arrow Control",
+            style="ActuatorSection.TLabelframe",
+        )
         self._stop_actuator_btn = ttk.Button(
             self._actuator_frame,
             text="Stop",
             style="EStop.TButton",
             command=self._stop_actuator,
         )
+        self._use_arrow_check = ttk.Checkbutton(
+            self._arrow_frame,
+            text="Use Arrow Keys to Move Actuator",
+            variable=self._use_arrow_keys,
+            command=self._on_arrow_checkbox_changed,
+        )
 
         self._init_pid_frame()
         self._init_manual_frame()
+        self._set_active_actuator_section("pid")
+        self._bind_actuator_section_clicks()
 
     def _init_pid_frame(self):
         self._force_frame = ttk.Frame(self._pid_frame)
@@ -456,10 +498,10 @@ class Ui:
         self._data_toggle.pack(side=tk.RIGHT)
 
     def _layout_right_frame(self):
-        #self._youngs_frame.pack(side=tk.TOP, fill=tk.X, expand=True)
+        self._youngs_frame.pack(side=tk.TOP, fill=tk.X, expand=True)
         #self._actuator_frame.pack(side=tk.TOP, fill=tk.X, expand=True)
         #self._notes_frame.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
-        self._youngs_frame.pack(side=tk.TOP, padx=5, pady=2)
+        #self._youngs_frame.pack(side=tk.TOP, padx=5, pady=2)
         self._actuator_frame.pack(side=tk.TOP, padx=5, pady=2)
         self._notes_frame.pack(side=tk.TOP, padx=5, pady=2)
         
@@ -474,10 +516,12 @@ class Ui:
         self._notes.pack(fill=tk.BOTH, expand=True)
 
     def _layout_actuator_frame(self):
-        self._pid_frame.pack(side=tk.TOP, padx=5, pady=2)
-        self._manual_frame.pack(side=tk.TOP, padx=5, pady=2)
+        self._pid_frame.pack(side=tk.TOP, fill=tk.X, padx=5, pady=2)
+        self._manual_frame.pack(side=tk.TOP, fill=tk.X, padx=5, pady=2)
+        self._arrow_frame.pack(side=tk.TOP, fill=tk.X, padx=5, pady=2)
         self._stop_actuator_btn.pack(side=tk.TOP, ipady=10, padx=5, pady=(10, 5))
 
+        self._use_arrow_check.pack(side=tk.LEFT, padx=5, pady=(5, 5))
         self._layout_pid_frame()
         self._layout_manual_frame()
 
@@ -503,17 +547,20 @@ class Ui:
         self._force_label.pack(side=tk.LEFT)
 
     def _layout_youngs_frame(self):
-        self._youngs_spinbox.grid(row=0, column=0)
-        self._mat_listbox.grid(row=0, column=1)
-        self._apply_mat_btn.grid(row=1, column=1)
+        self._youngs_frame.columnconfigure(1, weight=1)
+        self._youngs_frame.columnconfigure(2, weight=1)
+
+        self._youngs_spinbox.grid(row=0, column=0, padx=(0, 5), sticky="w")
+        self._mat_listbox.grid(row=0, column=1, columnspan=2, sticky="w")
+        self._apply_mat_btn.grid(row=1, column=1, sticky="ew")
 
         # add new material inputs below existing controls
-        self._new_mat_frame.grid(row=2, column=0, columnspan=2, pady=(10,0))
+        self._new_mat_frame.grid(row=2, column=0, columnspan=2, pady=(10,0), sticky="ew")
         ttk.Label(self._new_mat_frame, text="Name:").grid(row=0, column=0)
-        self._new_mat_name_entry.grid(row=0, column=1)
+        self._new_mat_name_entry.grid(row=0, column=1, sticky="ew")
         ttk.Label(self._new_mat_frame, text="Young's modulus (GPa):").grid(row=1, column=0)
-        self._new_mat_value_entry.grid(row=1, column=1) 
-        self._add_mat_btn.grid(row=2, column=0, columnspan=2, pady=(5,0))
+        self._new_mat_value_entry.grid(row=1, column=1, sticky="ew") 
+        self._add_mat_btn.grid(row=2, column=0, columnspan=2, pady=(5,0), sticky="ew")
 
     def _layout_term_frame(self):
         self._send_btn.pack(side=tk.RIGHT)
@@ -545,8 +592,11 @@ class Ui:
         self._root.bind_all("<KeyRelease-Right>", self._on_right_release)
 
     def ignore_arrow_event(self, event):
+        
         is_text_widget = isinstance(event.widget, (tk.Entry, ttk.Entry, tk.Text, tk.Spinbox, ttk.Spinbox, tk.Listbox))
-        return is_text_widget or self._pid_active
+        if self._use_arrow_keys.get() and is_text_widget:
+            return True
+       
 
     def _on_left_press(self, event):
         if self.ignore_arrow_event(event):
@@ -586,19 +636,80 @@ class Ui:
         self._app.stop_actuator()
 
     def _extend_actuator(self):
+        self._set_active_actuator_section("manual")
         self._app.extend_actuator(self._duration_ms)
 
     def _retract_actuator(self):
+        self._set_active_actuator_section("manual")
         self._app.retract_actuator(self._duration_ms)
 
     def _stop_actuator(self):
         self._app.stop_actuator()
 
     def _set_force(self):
+        self._set_active_actuator_section("pid")
         force = float(self._force_spinbox.get())
         self._app.set_force(force)
         self._pid_active = True
-        pass
+
+    def _on_arrow_checkbox_changed(self):
+        self._set_active_actuator_section("arrow")
+
+    def _set_active_actuator_section(self, section: str):
+        self._pid_frame.configure(
+            style="SelectedActuatorSection.TLabelframe"
+            if section == "pid"
+            else "ActuatorSection.TLabelframe"
+        )
+        self._manual_frame.configure(
+            style="SelectedActuatorSection.TLabelframe"
+            if section == "manual"
+            else "ActuatorSection.TLabelframe"
+        )
+        self._arrow_frame.configure(
+            style="SelectedActuatorSection.TLabelframe"
+            if section == "arrow"
+            else "ActuatorSection.TLabelframe"
+        )
+
+    def _bind_actuator_section_clicks(self):
+        self._pid_frame.bind(
+            "<Button-1>",
+            lambda event: self._set_active_actuator_section("pid"),
+        )
+        self._manual_frame.bind(
+            "<Button-1>",
+            lambda event: self._set_active_actuator_section("manual"),
+        )
+        self._arrow_frame.bind(
+            "<Button-1>",
+            lambda event: self._set_active_actuator_section("arrow"),
+        )
+
+        self._force_spinbox.bind(
+            "<Button-1>",
+            lambda event: self._set_active_actuator_section("pid"),
+        )
+        self._set_force_btn.bind(
+            "<Button-1>",
+            lambda event: self._set_active_actuator_section("pid"),
+        )
+        self._duration_spinbox.bind(
+            "<Button-1>",
+            lambda event: self._set_active_actuator_section("manual"),
+        )
+        self._extend_btn.bind(
+            "<Button-1>",
+            lambda event: self._set_active_actuator_section("manual"),
+        )
+        self._retract_btn.bind(
+            "<Button-1>",
+            lambda event: self._set_active_actuator_section("manual"),
+        )
+        self._use_arrow_check.bind(
+            "<Button-1>",
+            lambda event: self._set_active_actuator_section("arrow"),
+        )
 
     
     def _apply_material(self):
