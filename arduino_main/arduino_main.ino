@@ -1,6 +1,5 @@
+#include <Adafruit_LSM6DSOX.h>
 #include <HX711.h>
-#include <MPU6050_light.h>
-#include <Wire.h>
 
 #define SERIAL_BAUD 9600
 #define SERIAL_TIMEOUT_MS 500
@@ -23,10 +22,40 @@
 #define HALL_RETRACT_PIN 4
 #define HALL_EXTEND_PIN 3
 
-/// \brief The HX711 scale.
-HX711 Scale;
-/// \brief The MPU6050 IMU.
-MPU6050 IMU(Wire);
+#define GYRO_ZERO_RATE_LEVEL_RAD_PER_MS -0.000012f
+
+#define DEG_PER_RAD 57.295779513082320876798154814105f
+
+class InertialMeasurementUnit {
+public:
+  bool begin() {
+    if (!this->LSM6DS.begin_I2C())
+      return false;
+
+    this->LSM6DS.setGyroRange(LSM6DS_GYRO_RANGE_250_DPS);
+
+    return true;
+  }
+
+  void update(unsigned long DtMs) {
+    sensors_event_t accel, gyro, temp;
+
+    this->LSM6DS.getEvent(&accel, &gyro, &temp);
+    Serial.println(gyro.gyro.x);
+    float AngularRateRadPerMs =
+        (this->getRawGyroRate(gyro) / 1000.f) - GYRO_ZERO_RATE_LEVEL_RAD_PER_MS;
+    this->Angle += AngularRateRadPerMs * DtMs;
+    Serial.println(this->Angle);
+  }
+
+  float getAngle() { return this->Angle; }
+
+private:
+  float getRawGyroRate(sensors_event_t &gyro) { return gyro.gyro.x; }
+
+  float Angle{0.f};
+  Adafruit_LSM6DSOX LSM6DS;
+};
 
 /// \brief The linear actuator.
 class LinearActuator {
@@ -64,6 +93,11 @@ public:
 
     this->MotionDurationMs = 0;
     this->InPid = false;
+  }
+
+  void continuous(int Dir) {
+    this->actuate(Dir);
+    this->MotionDurationMs = 0; // no timeout
   }
 
   void setPidVelocity(float Velocity) {
@@ -104,16 +138,20 @@ private:
       this->InactivePwmPin = LIN_ACT_LPWM_PIN;
       break;
     }
-
     digitalWrite(this->ActivePwmPin, HIGH);
     digitalWrite(this->InactivePwmPin, LOW);
   }
 };
 
+/// \brief The HX711 scale.
+HX711 Scale;
+/// \brief The LSM6DSOX IMU.
+InertialMeasurementUnit IMU;
 /// \brief The linear actuator.
 LinearActuator LinAct;
 
 float ForceSetpointLb = 0.f;
+unsigned long LastTimeMs;
 
 struct Angles {
   float angleX;
@@ -122,7 +160,6 @@ struct Angles {
 };
 
 void setupLinearActuator() {
-  // Serial.println("Setup linear actuator");
   LinAct.begin();
   LinAct.home();
 }
@@ -139,21 +176,11 @@ void setupScale() {
 }
 
 void setupIMU() {
-  Wire.begin();
-
-  // Serial.println("Setup IMU");
-
-  byte status = IMU.begin();
-  if (status != 0) {
+  if (!IMU.begin()) {
     Serial.println("IMU fail");
-    Serial.println(status);
     while (1)
-      ; // stop everything if could not connect to MPU6050
+      ; // stop everything if could not connect to LSM6DSOX
   }
-
-  // Serial.println(status);
-  IMU.calcOffsets(); // gyro and accelerometer
-  // Serial.println("Done calculating offsets");
 }
 
 void setupSerial() {
@@ -172,55 +199,15 @@ void setup() {
   Serial.flush();
 
   LinAct.startPid();
-  // TODO: send status updates to GUI on calibration, initial position
 
-  // TODO: account for initial position?
-
-  // Serial.println("Initial:");
-  // Serial.print("X : ");
-  // Serial.print(IMU.getAngleX());
-  // Serial.print("\tY : ");
-  // Serial.print(IMU.getAngleY());
-  // Serial.print("\tZ : ");
-  // Serial.println(IMU.getAngleZ());
-  // Serial.println();
-}
-
-struct Angles measureAverageAngles() {
-  // sumX = 0;
-  // sumY = 0;
-  // sumZ = 0;
-  // readingCount = 0;
-
-  // while ((millis() - timer) < 10) { // Collect data for 1 second
-  //   IMU.update();
-  //   sumX += IMU.getAngleX();
-  //   sumY += IMU.getAngleY();
-  //   sumZ += IMU.getAngleZ();
-  //   readingCount++;
-  // }
-  IMU.update();
-  Angles result;
-  result.angleX = IMU.getAngleX();
-  result.angleY = IMU.getAngleY();
-  result.angleZ = IMU.getAngleZ();
-  // if (readingCount > 0) {
-
-  // } else {
-  //   result.angleX = 0;
-  //   result.angleY = 0;
-  //   result.angleZ = 0;
-  // }
-
-  return result;
+  LastTimeMs = millis();
 }
 
 void serveMeasureCommand(char const *Args) {
   float const force = Scale.get_units(); // get force
-  Angles const avgAngles = measureAverageAngles();
+  float const angle = DEG_PER_RAD * IMU.getAngle();
 
-  Serial.print(
-      avgAngles.angleZ); // update based on calibration factor and calcuation
+  Serial.print(angle); // update based on calibration factor and calcuation
   Serial.print(",");
   Serial.print(force);
   Serial.println();
@@ -248,6 +235,10 @@ void serveExtendCommand(char const *Args) { serveMotionCommand(Args, 1); }
 
 void serveRetractCommand(char const *Args) { serveMotionCommand(Args, 0); }
 
+void serveContinuousExtendCommand() { LinAct.continuous(1); }
+
+void serveContinuousRetractCommand() { LinAct.continuous(0); }
+
 void serveStopCommand(char const *Args) { LinAct.stop(); }
 
 void serveCommand(char const Name, char const *Args) {
@@ -270,6 +261,12 @@ void serveCommand(char const Name, char const *Args) {
   case 'f':
     serveSetForceCommand(Args);
     break;
+  case 'd':
+    serveContinuousExtendCommand();
+    break; // moving right
+  case 'a':
+    serveContinuousRetractCommand();
+    break; // moving left
   }
 }
 
@@ -288,29 +285,19 @@ void serveIncomingCommand() {
   serveCommand(CmdBuf[0], CmdBuf + 1);
 }
 
-float pid(float MeasuredForce) {
+float pid(float MeasuredForce, unsigned long DtMs) {
   static float PreviousError = 0;
   static float Integral = 0;
-  static unsigned long PreviousTime = 0;
   static float Kp = 1;
   static float Ki = 0;
   static float Kd = 0;
 
-  unsigned long Time = millis();
-  float Dt = (float)(Time - PreviousTime);
-  if (Dt == 0.f)
-    Dt = 1.f;
+  float Dt = DtMs == 0 ? 1.f : (float)DtMs;
 
   float Error = ForceSetpointLb - MeasuredForce;
   float Proportional = Error;
   Integral += Error * Dt;
   float Derivative = (Error - PreviousError) / Dt;
-  PreviousTime = Time;
-
-  // Serial.print("Dt " + String(Dt) + " ");
-  // Serial.print("Error " + String(Error) + " ");
-  // Serial.print("Integral " + String(Integral) + " ");
-  // Serial.print("Derivative " + String(Derivative) + " ");
 
   PreviousError = Error;
 
@@ -318,13 +305,15 @@ float pid(float MeasuredForce) {
 }
 
 void loop() {
-  // Serial.println((float)Hall / (float)HALL_PULSES_PER_IN);
+  unsigned long TimeMs = millis();
+  unsigned long DtMs = TimeMs - LastTimeMs;
+  LastTimeMs = TimeMs;
 
-  IMU.update();
+  IMU.update(DtMs);
   LinAct.update();
   float Force = Scale.get_units();
   // Serial.print("Force " + String(Force) + " ");
-  float PidOutput = pid(Force);
+  float PidOutput = pid(Force, DtMs);
   // Serial.println(String(Force) + " " + String(PidOutput));
   LinAct.setPidVelocity(PidOutput);
   // system.out.println("Hello World")
