@@ -150,7 +150,14 @@ InertialMeasurementUnit IMU;
 /// \brief The linear actuator.
 LinearActuator LinAct;
 
+float ForceSetpointLb = 0.f;
 unsigned long LastTimeMs;
+
+struct Angles {
+  float angleX;
+  float angleY;
+  float angleZ;
+};
 
 void setupLinearActuator() {
   LinAct.begin();
@@ -216,6 +223,14 @@ void serveMotionCommand(char const *Args, int Dir) {
   LinAct.move(DurationMs, Dir);
 }
 
+void serveSetForceCommand(char const *Args) {
+  float ForceLb;
+  if (sscanf(Args, "%f", &ForceLb) != 1)
+    return;
+
+  ForceSetpointLb = ForceLb;
+}
+
 void serveExtendCommand(char const *Args) { serveMotionCommand(Args, 1); }
 
 void serveRetractCommand(char const *Args) { serveMotionCommand(Args, 0); }
@@ -242,6 +257,9 @@ void serveCommand(char const Name, char const *Args) {
     break;
   case 'p':
     LinAct.startPid();
+    break;
+  case 'f':
+    serveSetForceCommand(Args);
     break;
   case 'd':
     serveContinuousExtendCommand();
@@ -270,14 +288,13 @@ void serveIncomingCommand() {
 float pid(float MeasuredForce, unsigned long DtMs) {
   static float PreviousError = 0;
   static float Integral = 0;
-  static float Setpoint = 1;
   static float Kp = 1;
   static float Ki = 0;
   static float Kd = 0;
 
   float Dt = DtMs == 0 ? 1.f : (float)DtMs;
 
-  float Error = Setpoint - MeasuredForce;
+  float Error = ForceSetpointLb - MeasuredForce;
   float Proportional = Error;
   Integral += Error * Dt;
   float Derivative = (Error - PreviousError) / Dt;
