@@ -1,11 +1,11 @@
-import arduino
+import protocol
 
 from abc import ABC, abstractmethod
 
 
-class Driver(ABC):
+class Client(ABC):
     @abstractmethod
-    def notify_measurement(self, measure: arduino.Measurement):
+    def notify_measurement(self, measure: protocol.Measurement):
         pass
 
     @abstractmethod
@@ -17,5 +17,5 @@ class Driver(ABC):
         pass
 
     @abstractmethod
-    def notify_arduino_state(self, kind: arduino.StateKind):
+    def notify_arduino_state(self, kind: protocol.StateKind):
         pass

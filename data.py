@@ -1,4 +1,4 @@
-from arduino import Measurement
+from protocol import Measurement
 
 import copy
 from dataclasses import dataclass

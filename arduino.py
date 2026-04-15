@@ -1,14 +1,32 @@
+from client import Client
+import event_loop
+from event_loop import (
+    CloseContextEvent,
+    CommandEvent,
+    ConnectionLostEvent,
+    ConnectionMadeEvent,
+    DisableContinuousMeasurementEvent,
+    EnableContinuousMeasurementEvent,
+    EventLoop,
+    EventSink,
+    IncomingLineEvent,
+    MeasurementEvent,
+    OpenContextEvent,
+    QuitEvent,
+    StateEvent,
+)
+from protocol import Opcode, Command, MeasureCommand, Measurement, StateKind
+from server import ConnectException, Server
+
 import serial
 import serial.threaded
-from serial import Serial
+from serial import Serial, SerialException
 
-from abc import ABC, abstractmethod
-from dataclasses import dataclass
-from enum import Enum, StrEnum
+from abc import abstractmethod
+from collections.abc import Callable
 import logging
-from threading import Thread
 import threading
-from typing import Any
+
 
 SERIAL_BAUD = 9600
 
@@ -30,13 +48,6 @@ class NoConnectionException(Exception):
     pass
 
 
-@dataclass
-class Measurement:
-    timestamp_us: int
-    angle_rad: float
-    force_n: float
-
-
 def parse_measurement(line: str) -> Measurement:
     timestamp_us = 0  # TODO
     # TODO: handle error
@@ -46,49 +57,10 @@ def parse_measurement(line: str) -> Measurement:
     return Measurement(timestamp_us, angle_rad, force_n)
 
 
-class Opcode(StrEnum):
-    MEASURE = "g"
-    SET_FORCE = "f"
-    EXTEND = "e"
-    RETRACT = "r"
-    STOP = "s"
-
-
-class Command(ABC):
-    @property
-    @abstractmethod
-    def opcode(self) -> Opcode:
-        pass
-
-    @property
-    def operands(self) -> list[str]:
-        return []
-
-    def __str__(self) -> str:
-        return str(self.opcode) + ",".join(self.operands)
-
-
-class StateKind(Enum):
-    SETUP = 0
-    READY = 1
-
-
-class State(ABC):
+class State(event_loop.State):
     @property
     @abstractmethod
     def kind(self) -> StateKind:
-        pass
-
-    def send_command(self, ctx, cmd: Command):
-        pass
-
-    def handle_incoming_line(self, ctx, line: str):
-        pass
-
-    def enable_continuous_measurement(self, ctx):
-        pass
-
-    def disable_continuous_measurement(self, ctx):
         pass
 
 
@@ -169,134 +141,6 @@ class SetupState(State):
         self._measure_continuously = False
 
 
-class MeasureCommand(Command):
-    @property
-    def opcode(self) -> Opcode:
-        return Opcode.MEASURE
-
-
-class MotionCommand(Command):
-    def __init__(self, duration_ms: int):
-        self._duration_ms = duration_ms
-
-    @property
-    def operands(self) -> list[str]:
-        return [str(self._duration_ms)]
-
-
-class SetForce(Command):
-    def __init__(self, force: float):
-        self._force = force
-
-    @property
-    def opcode(self) -> Opcode:
-        return Opcode.SET_FORCE
-
-    @property
-    def operands(self) -> list[str]:
-        return [str(self._force)]
-
-
-class ExtendCommand(MotionCommand):
-    def __init__(self, duration_ms: int):
-        super().__init__(duration_ms)
-
-    @property
-    def opcode(self) -> Opcode:
-        return Opcode.EXTEND
-
-
-class RetractCommand(MotionCommand):
-    def __init__(self, duration_ms: int):
-        super().__init__(duration_ms)
-
-    @property
-    def opcode(self) -> Opcode:
-        return Opcode.RETRACT
-
-
-class StopCommand(Command):
-    @property
-    def opcode(self) -> Opcode:
-        return Opcode.STOP
-
-
-class EventType(Enum):
-    QUIT = 0
-    INCOMING_LINE = 1
-    COMMAND = 2
-    CONNECTION_MADE = 3
-    CONNECTION_LOST = 4
-    ENABLE_CONTINUOUS_MEASUREMENT = 5
-    DISABLE_CONTINUOUS_MEASUREMENT = 6
-    OPEN_CONTEXT = 7
-    CLOSE_CONTEXT = 8
-    MEASUREMENT = 9
-    STATE = 10
-
-
-@dataclass
-class Event:
-    type: EventType
-    body: Any = None
-
-
-class EventSink:
-    def __init__(self, lock, queue, condvar):
-        self._lock = lock
-        self._queue = queue
-        self._condvar = condvar
-
-    def publish(self, event: Event):
-        with self._lock:
-            self._queue.append(event)
-            self._condvar.notify()
-
-
-def QuitEvent() -> Event:
-    return Event(EventType.QUIT)
-
-
-def IncomingLineEvent(line: str) -> Event:
-    return Event(EventType.INCOMING_LINE, line)
-
-
-def CommandEvent(cmd: Command) -> Event:
-    return Event(EventType.COMMAND, cmd)
-
-
-def ConnectionMadeEvent() -> Event:
-    return Event(EventType.CONNECTION_MADE)
-
-
-def ConnectionLostEvent() -> Event:
-    return Event(EventType.CONNECTION_LOST)
-
-
-def EnableContinuousMeasurementEvent() -> Event:
-    return Event(EventType.ENABLE_CONTINUOUS_MEASUREMENT)
-
-
-def DisableContinuousMeasurementEvent() -> Event:
-    return Event(EventType.DISABLE_CONTINUOUS_MEASUREMENT)
-
-
-def OpenContextEvent(ctx) -> Event:
-    return Event(EventType.OPEN_CONTEXT, ctx)
-
-
-def CloseContextEvent() -> Event:
-    return Event(EventType.CLOSE_CONTEXT)
-
-
-def MeasurementEvent(measure: Measurement) -> Event:
-    return Event(EventType.MEASUREMENT, measure)
-
-
-def StateEvent(kind: StateKind) -> Event:
-    return Event(EventType.STATE, kind)
-
-
 class Protocol(serial.threaded.LineReader):
     TERMINATOR = b"\n"
 
@@ -316,7 +160,7 @@ class Protocol(serial.threaded.LineReader):
         self._event_sink.publish(IncomingLineEvent(line))
 
 
-class Context:
+class Context(event_loop.Context):
     def __init__(self, reader, event_sink: EventSink):
         self._state = SetupState()
         self._reader = reader
@@ -334,110 +178,29 @@ class Context:
     def state(self) -> State:
         return self._state
 
-    @property
-    def event_sink(self) -> EventSink:
-        return self._event_sink
-
     @state.setter
     def state(self, state: State):
         self._state = state
         self._event_sink.publish(StateEvent(state.kind))
 
+    @property
+    def event_sink(self) -> EventSink:
+        return self._event_sink
+
     def write_command(self, cmd: Command):
         self._proto.write_line(str(cmd))
 
 
-class EventLoop:
-    def __init__(self, arduino):
-        self._arduino = arduino
-        self._ctx = None
-        self._queue = []
-        self._lock = threading.Lock()
-        self._pub_condvar = threading.Condition(lock=self._lock)
-        self._sink = EventSink(self._lock, self._queue, self._pub_condvar)
-        self._thread = Thread(target=self._run, name="Event loop")
-
-    @property
-    def sink(self) -> EventSink:
-        return self._sink
-
-    def start(self):
-        self._thread.start()
-
-    def join(self):
-        self._thread.join()
-
-    def _run(self):
-        while True:
-            with self._lock:
-                while len(self._queue) == 0:
-                    self._pub_condvar.wait()
-
-                queue = self._queue[:]
-                self._queue.clear()
-
-            for event in queue:
-                LOGGER.info(f"event loop received {event}")
-
-                match event.type:
-                    case EventType.QUIT:
-                        self._close_any_context()
-                        return
-                    case EventType.OPEN_CONTEXT:
-                        self._close_any_context()
-                        self._ctx = event.body
-                        self._ctx.start()
-                    case EventType.CLOSE_CONTEXT:
-                        self._with_context(event, lambda ctx: ctx.close())
-                    case EventType.CONNECTION_MADE:
-                        self._arduino.notify_connection_made()
-                    case EventType.CONNECTION_LOST:
-                        self._arduino.notify_connection_lost()
-                    case EventType.INCOMING_LINE:
-                        line = event.body
-                        self._with_context(
-                            event, lambda ctx: ctx.state.handle_incoming_line(ctx, line)
-                        )
-                    case EventType.COMMAND:
-                        cmd = event.body
-                        self._with_context(
-                            event, lambda ctx: ctx.state.send_command(ctx, cmd)
-                        )
-                    case EventType.ENABLE_CONTINUOUS_MEASUREMENT:
-                        self._with_context(
-                            event,
-                            lambda ctx: ctx.state.enable_continuous_measurement(ctx),
-                        )
-                    case EventType.DISABLE_CONTINUOUS_MEASUREMENT:
-                        self._with_context(
-                            event,
-                            lambda ctx: ctx.state.disable_continuous_measurement(ctx),
-                        )
-                    case EventType.MEASUREMENT:
-                        measure = event.body
-                        self._arduino.notify_measurement(measure)
-                    case EventType.STATE:
-                        kind = event.body
-                        self._arduino.notify_state(kind)
-
-    def _close_any_context(self):
-        if self._ctx is not None:
-            self._ctx.close()
-
-    def _with_context(self, event, f):
-        if self._ctx is None:
-            LOGGER.debug(f"ignoring event without context: {event}")
-        else:
-            f(self._ctx)
-
-
-class Arduino:
-    def __init__(self, app):
-        self._app = app
+class Arduino(Server):
+    def __init__(self):
+        self._client_lock = threading.Lock()
+        self._client = None
         self._event_loop = EventLoop(self)
 
     def __enter__(self):
         self.start()
+
+        return self
 
     def __exit__(self, exc_type, exc, exc_traceback):
         self.close()
@@ -447,11 +210,22 @@ class Arduino:
 
     def close(self):
         self._event_loop.sink.publish(QuitEvent())
-        LOGGER.info("joining event loop thread")
         self._event_loop.join()
 
+    def attach_client(self, client: Client):
+        with self._client_lock:
+            self._client = client
+
+    def detach_client(self):
+        with self._client_lock:
+            self._client = None
+
     def connect(self, port: str):
-        instance = Serial(port=port, baudrate=SERIAL_BAUD)
+        try:
+            instance = Serial(port=port, baudrate=SERIAL_BAUD)
+        except SerialException as e:
+            raise ConnectException from e
+
         reader = serial.threaded.ReaderThread(
             instance, lambda: Protocol(self._event_loop.sink)
         )
@@ -471,13 +245,18 @@ class Arduino:
         self._event_loop.sink.publish(DisableContinuousMeasurementEvent())
 
     def notify_measurement(self, measure: Measurement):
-        self._app.notify_measurement(measure)
+        self._with_client(lambda client: client.notify_measurement(measure))
 
     def notify_connection_made(self):
-        self._app.notify_connection_made()
+        self._with_client(lambda client: client.notify_connection_made())
 
     def notify_connection_lost(self):
-        self._app.notify_connection_lost()
+        self._with_client(lambda client: client.notify_connection_lost())
 
     def notify_state(self, kind: StateKind):
-        self._app.notify_arduino_state(kind)
+        self._with_client(lambda client: client.notify_arduino_state(kind))
+
+    def _with_client(self, f: Callable[[Client], None]):
+        with self._client_lock:
+            if self._client is not None:
+                f(self._client)

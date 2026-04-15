@@ -1,7 +1,17 @@
 from app import App
-import arduino
 from data import DataProcessor
-from driver import Driver
+from export import ExportManager
+from protocol import (
+    ExtendCommand,
+    Measurement,
+    RetractCommand,
+    SetForceCommand,
+    StateKind,
+    StopCommand,
+)
+from session import Session
+from server import Server
+import util
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
@@ -177,8 +187,8 @@ class MaterialListbox(Widget):
 
 
 class ConnectDialog:
-    def __init__(self, master, app):
-        self._app = app
+    def __init__(self, master, server: Server):
+        self._server = server
         self._win = tk.Toplevel(master)
         self._init_win(master)
         self._layout_win()
@@ -204,7 +214,7 @@ class ConnectDialog:
         self._port_tree.heading("mfr", text="Manufacturer")
         self._port_tree.heading("prod", text="Product")
 
-        for port in sorted(self._app.serial_ports):
+        for port in sorted(util.get_serial_ports()):
             values = [
                 "" if port.vid is None else hex(port.vid),
                 "" if port.pid is None else hex(port.pid),
@@ -230,7 +240,7 @@ class ConnectDialog:
     def _connect(self):
         (item,) = self._port_tree.selection()
         port = self._port_tree.item(item, option="text")
-        self._app.connect(port)
+        self._server.connect(port)
         self.close()
 
     def close(self):
@@ -266,14 +276,16 @@ class Notes(Widget):
         self._text.grid(**kwargs)
 
 
-class Ui(Driver):
-    def __init__(self, app: App, init_state: InitialState):
-        self._app = app
+class Ui(App):
+    def __init__(self, server: Server, init_state: InitialState):
+        self._server = server
+        self._session = Session()
+        self._export_mgr = ExportManager()
         self._root = Tk()
         # TODO
         self._data_proc = DataProcessor(lever_arm_m=0, force_area_m2=0)
         self._register_styles()
-        self._init_root(app, init_state)
+        self._init_root(init_state)
         if not init_state.have_connection:
             self._disable_arduino_ui()
 
@@ -287,7 +299,7 @@ class Ui(Driver):
         self._connect_style = ttk.Style()
         self._connect_style.configure("Connect.TButton", background="orange")
 
-    def _init_root(self, app: App, init_state):
+    def _init_root(self, init_state):
         self._root.title("Data Visualizer")
         self._root.geometry("1000x1500")
         self._root.minsize(750, 400)
@@ -300,17 +312,17 @@ class Ui(Driver):
         self._body_frame = ttk.Frame(self._root)
         self._term_frame = ttk.LabelFrame(self._root, text="Terminal")
 
-        self._init_top_frame(app, init_state)
-        self._init_body_frame(app, init_state)
+        self._init_top_frame(init_state)
+        self._init_body_frame(init_state)
         self._init_term_frame()
 
-    def _init_top_frame(self, app: App, init_state: InitialState):
+    def _init_top_frame(self, init_state: InitialState):
         self._dir_entry = DirectoryEntry(self._top_frame)
         self._browse_btn = ttk.Button(
             self._top_frame, text="Browse...", command=self._browse_directory
         )
         self._export_btn = ttk.Button(
-            self._top_frame, text="Export", command=app.export_all
+            self._top_frame, text="Export", command=self._export_all
         )
         self._status_label = ttk.Label(self._top_frame)
         self._conn_toggle = ttk.Button(self._top_frame, style="Connect.TButton")
@@ -326,7 +338,7 @@ class Ui(Driver):
         else:
             self._setup_connect_button()
 
-    def _init_body_frame(self, app: App, init_state: InitialState):
+    def _init_body_frame(self, init_state: InitialState):
         self._paned = ttk.PanedWindow(self._body_frame, orient=tk.HORIZONTAL)
         self._data_frame = ttk.LabelFrame(self._paned, text="Data Collection")
         self._right_frame = ttk.Frame(self._paned, width=100)
@@ -335,10 +347,10 @@ class Ui(Driver):
         self._paned.add(self._data_frame, weight=1)
         self._paned.add(self._right_frame, weight=0)
 
-        self._init_data_frame(app)
+        self._init_data_frame()
         self._init_right_frame(init_state)
 
-    def _init_data_frame(self, app: App):
+    def _init_data_frame(self):
         self._am_plot = AngleMomentPlot(self._data_frame, FIGURE_WIDTH, FIGURE_HEIGHT)
         self._ss_plot = StrainStressPlot(self._data_frame, FIGURE_WIDTH, FIGURE_HEIGHT)
         self._data_ctl_frame = ttk.Frame(self._data_frame)
@@ -541,7 +553,7 @@ class Ui(Driver):
         )
 
     def run(self):
-        self._app.attach_driver(self)
+        self._server.attach_client(self)
         self._root.mainloop()
 
     def show_export_success_msg(self, prefix):
@@ -554,18 +566,17 @@ class Ui(Driver):
         self._dir_entry.set(filedialog.askdirectory())
 
     def _extend_actuator(self):
-        self._app.extend_actuator(self._duration_ms)
+        self._server.send_command(ExtendCommand(self._duration_ms))
 
     def _retract_actuator(self):
-        self._app.retract_actuator(self._duration_ms)
+        self._server.send_command(RetractCommand(self._duration_ms))
 
     def _stop_actuator(self):
-        self._app.stop_actuator()
+        self._server.send_command(StopCommand())
 
     def _set_force(self):
         force = float(self._force_spinbox.get())
-        self._app.set_force(force)
-        pass
+        self._server.send_command(SetForceCommand(force))
 
     def _apply_material(self):
         mat = self._mat_listbox.get()
@@ -594,11 +605,11 @@ class Ui(Driver):
         self._new_mat_name_entry.delete(0, tk.END)
         self._new_mat_value_entry.delete(0, tk.END)
 
-    def notify_measurement(self, measure: arduino.Measurement):
+    def notify_measurement(self, measure: Measurement):
         self._data_proc.feed(measure)
         self._root.event_generate("<<NewData>>")
 
-    def notify_arduino_state(self, kind: arduino.StateKind):
+    def notify_arduino_state(self, kind: StateKind):
         # TODO
         pass
 
@@ -678,24 +689,24 @@ class Ui(Driver):
             w.state([state])
 
     def _show_connect_dialog(self):
-        ConnectDialog(self._root, self._app).run()
+        ConnectDialog(self._root, self._server).run()
 
     def _close(self):
         # Detach ourself from the application so that the Arduino cannot
         # generate Tcl events after Tk has shutdown.
-        self._app.detach_driver()
+        self._server.detach_client()
         self._root.quit()
 
     def _disconnect(self):
-        self._app.disconnect()
+        self._server.disconnect()
 
     def _start_data_collection(self):
         self._data_proc.clear()
-        self._app.start_data_collection()
+        self._server.enable_continuous_measurement()
         self._setup_stop_button()
 
     def _stop_data_collection(self):
-        self._app.stop_data_collection()
+        self._server.disable_continuous_measurement()
         self._setup_start_button()
 
     def _clear_data(self):
@@ -705,6 +716,12 @@ class Ui(Driver):
 
     def get_notes(self) -> str:
         return self._notes.get_notes()
+
+    def _export_all(self):
+        prefix = self._session.export_tree
+        notes = self.get_notes()  # grab the current notes text from the UI
+        self._export_mgr.export_all(prefix, self._data_proc.data, notes)
+        self.show_export_success_msg(prefix)
 
     @property
     def _duration_ms(self) -> int:
