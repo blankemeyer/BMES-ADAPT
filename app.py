@@ -1,6 +1,7 @@
 from arduino import Arduino, Command, ExtendCommand, RetractCommand, StopCommand, SetForce
 from data import DataWorker, DataPoint
 from export import ExportManager
+from session import Session
 import ui
 from ui import Ui
 
@@ -17,7 +18,7 @@ class App:
         self._ui = Ui(self, ui.InitialState(have_connection=False))
         self._export_mgr = ExportManager()
         self._arduino = Arduino(self)
-        self._session_dir = Path.cwd()
+        self._session = Session()
         self._data_worker = DataWorker()
 
     def close(self):
@@ -47,7 +48,7 @@ class App:
 
     def stop_actuator(self):
         self._send_command(StopCommand())
-    
+
     def set_force(self, force: float):
         self._send_command(SetForce(force))
         # is force in pounds or newtons?
@@ -71,9 +72,7 @@ class App:
 
     @property
     def _export_prefix(self) -> Path:
-        date = datetime.datetime.now()
-        date_str = date.strftime("%Y-%m-%d_%H-%M-%S")
-        return self._session_dir / date_str
+        return self._session.export_prefix
 
     @property
     def is_collecting_data(self) -> bool:
