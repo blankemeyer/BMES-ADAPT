@@ -2,6 +2,7 @@ from app import App
 import protocol
 import server
 from server import Server
+import util
 
 from abc import ABC, abstractmethod
 from collections.abc import Callable
@@ -11,14 +12,15 @@ from typing import Optional
 
 def print_usage():
     print("AVAILABLE SHELL COMMANDS")
-    print("  connect <port>      Connect to Arduino on port <port>")
+    print("  connect <port>      Connect to Arduino on <port>")
     print("  continuous          Enable continuous measurement")
     print("  !continuous         Disable continuous measurement")
     print("  disconnect          Close Arduino connection")
     print("  exit                Synonym for 'quit'")
     print("  help                Print shell usage information")
+    print("  list-ports          List serial ports")
     print("  quit                Exit this program")
-    print("  send <command>      Send a command to the Arduino")
+    print("  send <command>      Send <command> to the Arduino")
     print()
     print("AVAILABLE ARDUINO COMMANDS")
     print("  e,<duration>        Extend actuator for <duration> ms")
@@ -58,37 +60,49 @@ class ConnectCommand(Command):
     def __init__(self, port: str):
         self._port = port
 
-    def execute(self, ctx: CommandContext):
+    def execute(self, ctx: CommandContext) -> ControlFlow:
         try:
             ctx.server.connect(self._port)
         except server.ConnectException:
             ctx.error("failed to connect")
 
+        return ControlFlow.CONTINUE
+
 
 class DisconnectCommand(Command):
-    def execute(self, ctx: CommandContext):
+    def execute(self, ctx: CommandContext) -> ControlFlow:
         ctx.server.disconnect()
+        return ControlFlow.CONTINUE
 
 
 class EnableContinuousMeasurementCommand(Command):
-    def execute(self, ctx: CommandContext):
+    def execute(self, ctx: CommandContext) -> ControlFlow:
         ctx.server.enable_continuous_measurement()
+        return ControlFlow.CONTINUE
 
 
 class DisableContinuousMeasurementCommand(Command):
-    def execute(self, ctx: CommandContext):
+    def execute(self, ctx: CommandContext) -> ControlFlow:
         ctx.server.disable_continuous_measurement()
+        return ControlFlow.CONTINUE
 
 
 class HelpCommand(Command):
-    def execute(self, ctx: CommandContext):
+    def execute(self, ctx: CommandContext) -> ControlFlow:
         print_usage()
+        return ControlFlow.CONTINUE
+
+
+class ListPortsCommand(Command):
+    def execute(self, ctx: CommandContext) -> ControlFlow:
+        for port in util.get_serial_ports():
+            print(port.device)
 
         return ControlFlow.CONTINUE
 
 
 class QuitCommand(Command):
-    def execute(self, ctx: CommandContext):
+    def execute(self, ctx: CommandContext) -> ControlFlow:
         return ControlFlow.BREAK
 
 
@@ -96,12 +110,14 @@ class SendCommand(Command):
     def __init__(self, cmd: str):
         self._cmd = cmd
 
-    def execute(self, ctx: CommandContext):
+    def execute(self, ctx: CommandContext) -> ControlFlow:
         cmd = protocol.parse_command(self._cmd)
         if cmd is None:
             ctx.error("invalid Arduino command")
         else:
             ctx.server.send_command(cmd)
+
+        return ControlFlow.CONTINUE
 
 
 class CommandParser(ABC):
@@ -143,6 +159,7 @@ COMMAND_PARSER_MAP = {
     "disconnect": lambda: NoArgumentCommandParser(DisconnectCommand),
     "exit": lambda: NoArgumentCommandParser(QuitCommand),
     "help": lambda: NoArgumentCommandParser(HelpCommand),
+    "list-ports": lambda: NoArgumentCommandParser(ListPortsCommand),
     "quit": lambda: NoArgumentCommandParser(QuitCommand),
     "send": lambda: StringArgumentCommandParser(SendCommand),
 }
