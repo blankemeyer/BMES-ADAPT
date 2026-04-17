@@ -1,5 +1,12 @@
-from arduino import Arduino, Command, ExtendCommand, RetractCommand, StopCommand, SetForce
-from data import DataWorker, DataPoint
+from arduino import (
+    Arduino,
+    Command,
+    ExtendCommand,
+    RetractCommand,
+    StopCommand,
+    SetForce,
+)
+from data import Data, DataProcessor
 from export import ExportManager
 import ui
 from ui import Ui
@@ -11,6 +18,10 @@ from pathlib import Path
 
 NEWTONS_PER_LBF = 4.44822
 
+# TODO
+DEFAULT_LEVER_ARM_M = 0
+DEFAULT_FORCE_AREA_M2 = 0
+
 
 class App:
     def __init__(self):
@@ -18,11 +29,13 @@ class App:
         self._export_mgr = ExportManager()
         self._arduino = Arduino(self)
         self._session_dir = Path.cwd()
-        self._data_worker = DataWorker()
+        # TODO
+        self._data_proc = DataProcessor(
+            lever_arm_m=DEFAULT_LEVER_ARM_M, force_area_m2=DEFAULT_FORCE_AREA_M2
+        )
 
     def close(self):
         self._arduino.close()
-        self._data_worker.close()
         self._ui.close()
 
     def run(self):
@@ -47,7 +60,7 @@ class App:
 
     def stop_actuator(self):
         self._send_command(StopCommand())
-    
+
     def set_force(self, force: float):
         self._send_command(SetForce(force))
         # is force in pounds or newtons?
@@ -57,7 +70,7 @@ class App:
 
     def export_all(self):
         prefix = self._export_prefix
-        notes = self._ui.get_notes()        # grab the current notes text from the UI
+        notes = self._ui.get_notes()  # grab the current notes text from the UI
         self._export_mgr.export_all(prefix, self._data, notes)
         self._ui.show_export_success_msg(prefix)
 
@@ -66,8 +79,8 @@ class App:
         return serial.tools.list_ports.comports(include_links=False)
 
     @property
-    def _data(self) -> list[DataPoint]:
-        return self._data_worker.data
+    def _data(self) -> Data:
+        return self._data_proc.data
 
     @property
     def _export_prefix(self) -> Path:
@@ -77,10 +90,13 @@ class App:
 
     @property
     def is_collecting_data(self) -> bool:
-        return self._data_worker.is_working
+        # TODO
+        return False
 
     def start_data_collection(self):
-        self._data_worker.start()
+        # TODO
+        pass
 
     def stop_data_collection(self):
-        self._data_worker.stop()
+        # TODO
+        pass
