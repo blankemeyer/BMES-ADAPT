@@ -88,13 +88,25 @@ class NoConnectionException(Exception):
     pass
 
 
+class ArduinoObserver(ABC):
+     @abstractmethod
+     def notify_disconnect(self):
+         pass
+
+
 class Arduino:
-    def __init__(self, app):
-        self._app = app
+    def __init__(self):
         self._conn = None
+        self._observer = None
 
     def close(self):
         self.disconnect()
+
+    def set_observer(self, obs: ArduinoObserver):
+        self._observer = obs
+
+    def unset_observer(self):
+        self._observer = None
 
     @property
     def is_connected(self) -> bool:
@@ -103,7 +115,8 @@ class Arduino:
 
     def _notify_connection_lost(self):
         self.disconnect()
-        self._app._notify_disconnect()
+        if self._observer is not None:
+            self._observer.notify_disconnect()
 
     def connect(self, port: str):
         self.disconnect()
