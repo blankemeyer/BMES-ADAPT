@@ -1,5 +1,6 @@
-from app import App
+from arduino import Arduino
 import cli
+from ui import Ui
 
 import logging
 
@@ -21,7 +22,8 @@ def main():
     args = cli.parse_args()
     configure_logging(args)
 
-    App().run()
+    with Arduino() as arduino:
+        Ui(arduino).run()
 
 
 if __name__ == "__main__":
