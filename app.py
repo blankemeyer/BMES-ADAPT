@@ -1,20 +1,13 @@
-from arduino import (
-    Arduino,
-    Command,
-    ExtendCommand,
-    RetractCommand,
-    StopCommand,
-    SetForce,
-)
+from arduino import Arduino
+from command import Command, ExtendCommand, RetractCommand, SetForceCommand, StopCommand
 from data import Data, DataProcessor
 from export import ExportManager
+from session import Session
 import ui
 from ui import Ui
 
 import serial.tools.list_ports
 
-import datetime
-from pathlib import Path
 
 NEWTONS_PER_LBF = 4.44822
 
@@ -28,7 +21,7 @@ class App:
         self._ui = Ui(self, ui.InitialState(have_connection=False))
         self._export_mgr = ExportManager()
         self._arduino = Arduino(self)
-        self._session_dir = Path.cwd()
+        self._session = Session()
         # TODO
         self._data_proc = DataProcessor(
             lever_arm_m=DEFAULT_LEVER_ARM_M, force_area_m2=DEFAULT_FORCE_AREA_M2
@@ -62,17 +55,16 @@ class App:
         self._send_command(StopCommand())
 
     def set_force(self, force: float):
-        self._send_command(SetForce(force))
+        self._send_command(SetForceCommand(force))
         # is force in pounds or newtons?
 
     def _send_command(self, command: Command):
         self._arduino.send_command(command)
 
     def export_all(self):
-        prefix = self._export_prefix
-        notes = self._ui.get_notes()  # grab the current notes text from the UI
-        self._export_mgr.export_all(prefix, self._data, notes)
-        self._ui.show_export_success_msg(prefix)
+        notes = self._ui.get_notes() # grab the current notes text from the UI
+        self._export_mgr.export_all(self._session, self._data, notes)
+        self._ui.show_export_success_msg()
 
     @property
     def serial_ports(self):
@@ -81,12 +73,6 @@ class App:
     @property
     def _data(self) -> Data:
         return self._data_proc.data
-
-    @property
-    def _export_prefix(self) -> Path:
-        date = datetime.datetime.now()
-        date_str = date.strftime("%Y-%m-%d_%H-%M-%S")
-        return self._session_dir / date_str
 
     @property
     def is_collecting_data(self) -> bool:
