@@ -1,3 +1,5 @@
+from command import Command
+
 import serial
 import serial.threaded
 from serial import Serial
@@ -11,63 +13,6 @@ SERIAL_BAUD = 9600
 
 class CalibrationException(Exception):
     pass
-
-
-class Command(ABC):
-    @abstractmethod
-    def opcode(self) -> str:
-        pass
-
-    def operands(self) -> list[str]:
-        return []
-
-    def __str__(self) -> str:
-        return self.opcode() + ",".join(self.operands())
-
-
-class MeasureCommand(Command):
-    def opcode(self) -> str:
-        return "g"
-
-
-class MotionCommand(Command):
-    def __init__(self, duration_ms: int):
-        self._duration_ms = duration_ms
-
-    def operands(self) -> list[str]:
-        return [str(self._duration_ms)]
-    
-class SetForce(Command):
-    def __init__(self, force: float):
-        self._force = force
-
-    def operands(self) -> list[str]:
-        return [str(self.force)]
-    
-    def opcode(self) -> str:
-        return "f"
-
-
-
-class ExtendCommand(MotionCommand):
-    def __init__(self, duration_ms: int):
-        super().__init__(duration_ms)
-
-    def opcode(self) -> str:
-        return "e"
-
-
-class RetractCommand(MotionCommand):
-    def __init__(self, duration_ms: int):
-        super().__init__(duration_ms)
-
-    def opcode(self) -> str:
-        return "r"
-
-
-class StopCommand(Command):
-    def opcode(self) -> str:
-        return "s"
 
 
 class InputQueue:
