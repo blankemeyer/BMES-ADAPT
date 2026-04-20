@@ -44,17 +44,37 @@ class Widget(ABC):
 
 
 class Plot(Widget):
-    def __init__(self, **kwargs):
-        master = kwargs["master"]
-        width = kwargs["width"]
-        height = kwargs["height"]
+    """
+    A scatter plot widget.
+    """
+
+    def __init__(self, master, width: float, height: float, x_label: str, y_label: str):
+        """
+        Args:
+            master: The master Tk widget.
+            width: The width of the figure, in inches.
+            height: The height of the figure, in inches.
+            x_label: The X axis label.
+            y_label: The Y axis label.
+        """
         self._fig, self._ax = plt.subplots(figsize=(width, height))
         self._canvas = FigureCanvasTkAgg(self._fig, master=master)
-        self._x_label = kwargs["x_label"]
-        self._y_label = kwargs["y_label"]
+        self._x_label = x_label
+        self._y_label = y_label
+        # The labels should be shown even if no data has been plotted yet.
         self._set_labels()
 
-    def update(self, x_data, y_data):
+    def update(self, x_data: list, y_data: list):
+        """
+        Sets the data for the plot.
+
+        'x_data' and 'y_data' must be of the same length. If they are empty, the
+        plot is simply cleared.
+
+        Args:
+            x_data: The list of X values.
+            y_data: The list of Y values.
+        """
         self._ax.clear()
         if len(x_data) > 0:
             self._ax.plot(x_data, y_data, marker='.')
@@ -69,14 +89,18 @@ class Plot(Widget):
         self._ax.set_ylabel(self._y_label)
 
     def clear(self):
-        self._ax.clear()
-        self._canvas.draw()
+        """
+        Clears the plot.
 
-    def pack(self, **kwargs):
-        self._canvas.get_tk_widget().pack(**kwargs)
+        This is equivalent to updating the plot without any data.
+        """
+        self.update([], [])
 
-    def grid(self, **kwargs):
-        self._canvas.get_tk_widget().grid(**kwargs)
+    def pack(self, *args, **kwargs):
+        self._canvas.get_tk_widget().pack(*args, **kwargs)
+
+    def grid(self, *args, **kwargs):
+        self._canvas.get_tk_widget().grid(*args, **kwargs)
 
 
 class AngleMomentPlot(Plot):
