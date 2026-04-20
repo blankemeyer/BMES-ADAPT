@@ -1,6 +1,6 @@
 from arduino import Arduino
 from command import Command, ExtendCommand, RetractCommand, SetForceCommand, StopCommand
-from data import DataWorker, DataPoint
+from data import Data, DataProcessor
 from export import ExportManager
 from session import Session
 import ui
@@ -11,6 +11,10 @@ import serial.tools.list_ports
 
 NEWTONS_PER_LBF = 4.44822
 
+# TODO
+DEFAULT_LEVER_ARM_M = 0
+DEFAULT_FORCE_AREA_M2 = 0
+
 
 class App:
     def __init__(self):
@@ -18,11 +22,13 @@ class App:
         self._export_mgr = ExportManager()
         self._arduino = Arduino(self)
         self._session = Session()
-        self._data_worker = DataWorker()
+        # TODO
+        self._data_proc = DataProcessor(
+            lever_arm_m=DEFAULT_LEVER_ARM_M, force_area_m2=DEFAULT_FORCE_AREA_M2
+        )
 
     def close(self):
         self._arduino.close()
-        self._data_worker.close()
         self._ui.close()
 
     def run(self):
@@ -65,15 +71,18 @@ class App:
         return serial.tools.list_ports.comports(include_links=False)
 
     @property
-    def _data(self) -> list[DataPoint]:
-        return self._data_worker.data
+    def _data(self) -> Data:
+        return self._data_proc.data
 
     @property
     def is_collecting_data(self) -> bool:
-        return self._data_worker.is_working
+        # TODO
+        return False
 
     def start_data_collection(self):
-        self._data_worker.start()
+        # TODO
+        pass
 
     def stop_data_collection(self):
-        self._data_worker.stop()
+        # TODO
+        pass
