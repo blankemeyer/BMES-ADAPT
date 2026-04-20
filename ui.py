@@ -56,10 +56,12 @@ class Plot(Widget):
 
     def update(self, x_data, y_data):
         self._ax.clear()
-        self._ax.scatter(x_data, y_data)
-        self._set_labels()
-        self._ax.set_xlim(min(x_data) - 2, max(x_data) + 2)
-        self._ax.set_ylim(min(y_data) - 0.2, max(y_data) + 0.2)
+        if len(x_data) > 0:
+            self._ax.scatter(x_data, y_data)
+            self._set_labels()
+            self._ax.set_xlim(min(x_data) - 2, max(x_data) + 2)
+            self._ax.set_ylim(min(y_data) - 0.2, max(y_data) + 0.2)
+
         self._canvas.draw()
 
     def _set_labels(self):
@@ -67,7 +69,6 @@ class Plot(Widget):
         self._ax.set_ylabel(self._y_label)
 
     def clear(self):
-        # TODO: does this work
         self._ax.clear()
         self._canvas.draw()
 
