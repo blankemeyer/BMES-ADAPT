@@ -24,17 +24,21 @@ class Session:
     def directory(self, path: Path):
         self._dir = path
 
-    @property
-    def export_prefix(self) -> Path:
+    def get_export_path(self, suffix: str) -> Path:
         """
-        The suggested file prefix for a new exported file.
+        Returns the suggested path for a new exported file with the given
+        suffix.
 
-        This is a path within the session directory. The file name is based on
-        current timestamp. A proper file extension (e.g., `.csv`) should be
-        appended to construct the final path for the export file.
+        The path is in the session directory. The file name is based on the
+        current timestamp.
+
+        Args:
+            suffix: The file suffix, including the file extension (if any).
+
+        Returns:
+            The suggested file path.
         """
-
         date = datetime.datetime.now()
         date_str = date.strftime("%Y-%m-%d_%H-%M-%S")
 
-        return self._dir / date_str
+        return self._dir / f"{date_str}{suffix}"

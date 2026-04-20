@@ -527,11 +527,8 @@ class Ui:
     def run(self):
         self._root.mainloop()
 
-    def show_export_success_msg(self, prefix):
-        messagebox.showinfo(
-            "Export",
-            f"Exported successfully to {prefix}",
-        )
+    def show_export_success_msg(self):
+        messagebox.showinfo("Export", "Exported successfully")
 
     def _browse_directory(self):
         self._dir_entry.set(filedialog.askdirectory())

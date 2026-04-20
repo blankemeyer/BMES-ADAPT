@@ -7,8 +7,6 @@ from ui import Ui
 
 import serial.tools.list_ports
 
-import datetime
-from pathlib import Path
 
 NEWTONS_PER_LBF = 4.44822
 
@@ -57,10 +55,9 @@ class App:
         self._arduino.send_command(command)
 
     def export_all(self):
-        prefix = self._export_prefix
         notes = self._ui.get_notes()        # grab the current notes text from the UI
-        self._export_mgr.export_all(prefix, self._data, notes)
-        self._ui.show_export_success_msg(prefix)
+        self._export_mgr.export_all(self._session, self._data, notes)
+        self._ui.show_export_success_msg()
 
     @property
     def serial_ports(self):
@@ -69,10 +66,6 @@ class App:
     @property
     def _data(self) -> list[DataPoint]:
         return self._data_worker.data
-
-    @property
-    def _export_prefix(self) -> Path:
-        return self._session.export_prefix
 
     @property
     def is_collecting_data(self) -> bool:
