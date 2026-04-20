@@ -48,16 +48,15 @@ class Plot(Widget):
     A scatter plot widget.
     """
 
-    def __init__(self, master, width: float, height: float, x_label: str, y_label: str):
+    def __init__(self, master, x_label: str, y_label: str):
         """
         Args:
             master: The master Tk widget.
-            width: The width of the figure, in inches.
-            height: The height of the figure, in inches.
             x_label: The X axis label.
             y_label: The Y axis label.
         """
-        self._fig, self._ax = plt.subplots(figsize=(width, height))
+        figure_size = (FIGURE_WIDTH, FIGURE_HEIGHT)
+        self._fig, self._ax = plt.subplots(figsize=figure_size)
         self._canvas = FigureCanvasTkAgg(self._fig, master=master)
         self._x_label = x_label
         self._y_label = y_label
@@ -101,28 +100,6 @@ class Plot(Widget):
 
     def grid(self, *args, **kwargs):
         self._canvas.get_tk_widget().grid(*args, **kwargs)
-
-
-class AngleMomentPlot(Plot):
-    def __init__(self, master, width, height):
-        super().__init__(
-            master=master,
-            width=width,
-            height=height,
-            x_label="Angle (rad)",
-            y_label="Moment (Nm)",
-        )
-
-
-class StrainStressPlot(Plot):
-    def __init__(self, master, width, height):
-        super().__init__(
-            master=master,
-            width=width,
-            height=height,
-            x_label="Stress (Pa)",
-            y_label="Strain",
-        )
 
 
 class DirectoryEntry(Widget):
@@ -354,8 +331,8 @@ class Ui:
         self._init_right_frame(init_state)
 
     def _init_data_frame(self, app):
-        self._am_plot = AngleMomentPlot(self._data_frame, FIGURE_WIDTH, FIGURE_HEIGHT)
-        self._ss_plot = StrainStressPlot(self._data_frame, FIGURE_WIDTH, FIGURE_HEIGHT)
+        self._am_plot = Plot(self._data_frame, x_label="Angle (rad)", y_label="Moment (Nm)")
+        self._ss_plot = Plot(self._data_frame, x_label="Strain", y_label="Stress (Pa)")
         self._data_ctl_frame = ttk.Frame(self._data_frame)
 
         self._init_data_ctl_frame()
