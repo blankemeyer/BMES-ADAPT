@@ -1,4 +1,5 @@
-from arduino import Arduino, Command, ExtendCommand, RetractCommand, StopCommand, SetForce
+from arduino import Arduino
+from command import Command, ExtendCommand, RetractCommand, SetForceCommand, StopCommand
 from data import DataWorker, DataPoint
 from export import ExportManager
 import ui
@@ -47,9 +48,9 @@ class App:
 
     def stop_actuator(self):
         self._send_command(StopCommand())
-    
+
     def set_force(self, force: float):
-        self._send_command(SetForce(force))
+        self._send_command(SetForceCommand(force))
         # is force in pounds or newtons?
 
     def _send_command(self, command: Command):
@@ -57,7 +58,7 @@ class App:
 
     def export_all(self):
         prefix = self._export_prefix
-        notes = self._ui.get_notes()        # grab the current notes text from the UI
+        notes = self._ui.get_notes()  # grab the current notes text from the UI
         self._export_mgr.export_all(prefix, self._data, notes)
         self._ui.show_export_success_msg(prefix)
 
