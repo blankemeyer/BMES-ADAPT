@@ -22,9 +22,8 @@ def main():
     args = cli.parse_args()
     configure_logging(args)
 
-    arduino = Arduino()
-    Ui(arduino).run()
-    arduino.close()
+    with Arduino() as arduino:
+        Ui(arduino).run()
 
 
 if __name__ == "__main__":

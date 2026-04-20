@@ -99,6 +99,12 @@ class Arduino:
         self._conn = None
         self._observer = None
 
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, exc_traceback):
+        self.close()
+
     def close(self):
         self.disconnect()
 
