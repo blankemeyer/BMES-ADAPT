@@ -44,22 +44,43 @@ class Widget(ABC):
 
 
 class Plot(Widget):
-    def __init__(self, **kwargs):
-        master = kwargs["master"]
-        width = kwargs["width"]
-        height = kwargs["height"]
-        self._fig, self._ax = plt.subplots(figsize=(width, height))
+    """
+    A scatter plot widget.
+    """
+
+    def __init__(self, master, x_label: str, y_label: str):
+        """
+        Args:
+            master: The master Tk widget.
+            x_label: The X axis label.
+            y_label: The Y axis label.
+        """
+        figure_size = (FIGURE_WIDTH, FIGURE_HEIGHT)
+        self._fig, self._ax = plt.subplots(figsize=figure_size)
         self._canvas = FigureCanvasTkAgg(self._fig, master=master)
-        self._x_label = kwargs["x_label"]
-        self._y_label = kwargs["y_label"]
+        self._x_label = x_label
+        self._y_label = y_label
+        # The labels should be shown even if no data has been plotted yet.
         self._set_labels()
 
-    def update(self, x_data, y_data):
+    def update(self, x_data: list, y_data: list):
+        """
+        Sets the data for the plot.
+
+        'x_data' and 'y_data' must be of the same length. If they are empty, the
+        plot is simply cleared.
+
+        Args:
+            x_data: The list of X values.
+            y_data: The list of Y values.
+        """
         self._ax.clear()
-        self._ax.scatter(x_data, y_data)
-        self._set_labels()
-        self._ax.set_xlim(min(x_data) - 2, max(x_data) + 2)
-        self._ax.set_ylim(min(y_data) - 0.2, max(y_data) + 0.2)
+        if len(x_data) > 0:
+            self._ax.plot(x_data, y_data, marker='.')
+            self._set_labels()
+            self._ax.set_xlim(min(x_data) - 2, max(x_data) + 2)
+            self._ax.set_ylim(min(y_data) - 0.2, max(y_data) + 0.2)
+
         self._canvas.draw()
 
     def _set_labels(self):
@@ -67,37 +88,18 @@ class Plot(Widget):
         self._ax.set_ylabel(self._y_label)
 
     def clear(self):
-        # TODO: does this work
-        self._ax.clear()
-        self._canvas.draw()
+        """
+        Clears the plot.
 
-    def pack(self, **kwargs):
-        self._canvas.get_tk_widget().pack(**kwargs)
+        This is equivalent to updating the plot without any data.
+        """
+        self.update([], [])
 
-    def grid(self, **kwargs):
-        self._canvas.get_tk_widget().grid(**kwargs)
+    def pack(self, *args, **kwargs):
+        self._canvas.get_tk_widget().pack(*args, **kwargs)
 
-
-class AngleMomentPlot(Plot):
-    def __init__(self, master, width, height):
-        super().__init__(
-            master=master,
-            width=width,
-            height=height,
-            x_label="Angle (rad)",
-            y_label="Moment (Nm)",
-        )
-
-
-class StrainStressPlot(Plot):
-    def __init__(self, master, width, height):
-        super().__init__(
-            master=master,
-            width=width,
-            height=height,
-            x_label="Stress (Pa)",
-            y_label="Strain",
-        )
+    def grid(self, *args, **kwargs):
+        self._canvas.get_tk_widget().grid(*args, **kwargs)
 
 
 class DirectoryEntry(Widget):
@@ -329,8 +331,8 @@ class Ui:
         self._init_right_frame(init_state)
 
     def _init_data_frame(self, app):
-        self._am_plot = AngleMomentPlot(self._data_frame, FIGURE_WIDTH, FIGURE_HEIGHT)
-        self._ss_plot = StrainStressPlot(self._data_frame, FIGURE_WIDTH, FIGURE_HEIGHT)
+        self._am_plot = Plot(self._data_frame, x_label="Angle (rad)", y_label="Moment (Nm)")
+        self._ss_plot = Plot(self._data_frame, x_label="Strain", y_label="Stress (Pa)")
         self._data_ctl_frame = ttk.Frame(self._data_frame)
 
         self._init_data_ctl_frame()
