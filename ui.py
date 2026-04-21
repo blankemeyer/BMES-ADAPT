@@ -53,15 +53,19 @@ class Plot(Widget):
         self._canvas = FigureCanvasTkAgg(self._fig, master=master)
         self._x_label = kwargs["x_label"]
         self._y_label = kwargs["y_label"]
+        self._set_labels()
 
     def update(self, x_data, y_data):
         self._ax.clear()
         self._ax.scatter(x_data, y_data)
-        self._ax.set_xlabel(self._x_label)
-        self._ax.set_ylabel(self._y_label)
+        self._set_labels()
         self._ax.set_xlim(min(x_data) - 2, max(x_data) + 2)
         self._ax.set_ylim(min(y_data) - 0.2, max(y_data) + 0.2)
         self._canvas.draw()
+
+    def _set_labels(self):
+        self._ax.set_xlabel(self._x_label)
+        self._ax.set_ylabel(self._y_label)
 
     def clear(self):
         # TODO: does this work
@@ -493,8 +497,8 @@ class Ui:
 
     def _layout_data_frame(self):
         self._data_ctl_frame.pack(side=tk.TOP, fill=tk.X)
-        self._am_plot.pack(side=tk.TOP)
-        self._ss_plot.pack(side=tk.TOP)
+        self._am_plot.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
+        self._ss_plot.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
 
         self._layout_data_ctl_frame()
 
