@@ -393,6 +393,11 @@ class Ui:
             style="EStop.TButton",
             command=self._stop_actuator,
         )
+        self._fully_retract_btn = ttk.Button(
+            self._actuator_frame,
+            text="Fully Retract",
+            command=self._fully_retract_actuator,
+        )
         self._use_arrow_check = ttk.Checkbutton(
             self._arrow_frame,
             text="Use Arrow Keys to Move Actuator",
@@ -519,7 +524,12 @@ class Ui:
         self._pid_frame.pack(side=tk.TOP, fill=tk.X, padx=5, pady=2)
         self._manual_frame.pack(side=tk.TOP, fill=tk.X, padx=5, pady=2)
         self._arrow_frame.pack(side=tk.TOP, fill=tk.X, padx=5, pady=2)
-        self._stop_actuator_btn.pack(side=tk.TOP, ipady=10, padx=5, pady=(10, 5))
+        
+        # Pack stop and fully retract buttons side by side
+        button_frame = ttk.Frame(self._actuator_frame)
+        button_frame.pack(side=tk.TOP, fill=tk.X, padx=5, pady=(10, 5))
+        self._stop_actuator_btn.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=2, ipady=10)
+        self._fully_retract_btn.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=2, ipady=10)
 
         self._use_arrow_check.pack(side=tk.LEFT, padx=5, pady=(5, 5))
         self._layout_pid_frame()
@@ -643,6 +653,10 @@ class Ui:
         self._set_active_actuator_section("manual")
         self._app.retract_actuator(self._duration_ms)
 
+    def _fully_retract_actuator(self):
+        self._set_active_actuator_section("manual")
+        self._app.retract_actuator(MAX_DURATION_MS)
+
     def _stop_actuator(self):
         self._app.stop_actuator()
 
@@ -703,6 +717,10 @@ class Ui:
             lambda event: self._set_active_actuator_section("manual"),
         )
         self._retract_btn.bind(
+            "<Button-1>",
+            lambda event: self._set_active_actuator_section("manual"),
+        )
+        self._fully_retract_btn.bind(
             "<Button-1>",
             lambda event: self._set_active_actuator_section("manual"),
         )
@@ -791,6 +809,7 @@ class Ui:
             self._extend_btn,
             self._retract_btn,
             self._stop_actuator_btn,
+            self._fully_retract_btn,
             # Terminal
             self._term_frame,
             self._cmd_entry,
