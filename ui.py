@@ -107,6 +107,18 @@ class DirectoryEntry(Widget):
         self._var.set(PLACEHOLDER_DIRECTORY_TEXT)
         self._entry = ttk.Entry(master, textvariable=self._var)
         self._entry.config(foreground="grey")
+        self._entry.bind("<FocusIn>", self._on_focus_in)
+        self._entry.bind("<FocusOut>", self._on_focus_out)
+
+    def _on_focus_in(self, event):
+        if self._var.get() == PLACEHOLDER_DIRECTORY_TEXT:
+            self._var.set("")
+            self._entry.config(foreground="black")
+
+    def _on_focus_out(self, event):
+        if not self._var.get():
+            self._var.set(PLACEHOLDER_DIRECTORY_TEXT)
+            self._entry.config(foreground="grey")
 
     def set(self, text: str):
         self._var.set(text)
@@ -146,7 +158,7 @@ class YoungsModulusSpinbox(Widget):
 
 class MaterialListbox(Widget):
     def __init__(self, master):
-        self._listbox = tk.Listbox(master, selectmode=tk.SINGLE)
+        self._listbox = tk.Listbox(master, selectmode=tk.SINGLE, width=35)
         self._refresh()
 
     def add(self, material: str):
