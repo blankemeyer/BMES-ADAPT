@@ -195,7 +195,7 @@ void setup() {
   setupScale();
 
   delay(1000);
-  Serial.print("a");
+  Serial.println("a");
   Serial.flush();
 
   LinAct.startPid();

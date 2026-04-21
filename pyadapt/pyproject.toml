@@ -1,0 +1,11 @@
+[project]
+name = "adapt"
+version = "1.0"
+dependencies = [
+  "matplotlib",
+  "pyserial",
+]
+requires-python = ">= 3.12"
+
+[project.scripts]
+adapt = "adapt:main"

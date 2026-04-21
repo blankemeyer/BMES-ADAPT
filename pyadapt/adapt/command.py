@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from enum import Enum
-from typing import Optional
+from typing import Optional, override
 
 
 class Opcode(Enum):
@@ -53,7 +53,7 @@ class Command(ABC):
         """
         The list of operands, if any.
         """
-        return []
+        pass
 
     def __str__(self) -> str:
         return self.opcode.value + ",".join(self.operands)
@@ -65,8 +65,14 @@ class MeasureCommand(Command):
     """
 
     @property
+    @override
     def opcode(self) -> Opcode:
         return Opcode.MEASURE
+
+    @property
+    @override
+    def operands(self) -> list[str]:
+        return []
 
 
 class SetForceCommand(Command):
@@ -82,10 +88,12 @@ class SetForceCommand(Command):
         self._force_lb = force_lb
 
     @property
+    @override
     def opcode(self) -> Opcode:
         return Opcode.SET_FORCE
 
     @property
+    @override
     def operands(self) -> list[str]:
         return [str(self._force_lb)]
 
@@ -105,6 +113,7 @@ class MotionCommand(Command):
         self._duration_ms = duration_ms
 
     @property
+    @override
     def operands(self) -> list[str]:
         return [] if self._duration_ms is None else [str(self._duration_ms)]
 
@@ -121,6 +130,7 @@ class ExtendCommand(MotionCommand):
         super().__init__(*args, **kwargs)
 
     @property
+    @override
     def opcode(self) -> Opcode:
         return Opcode.EXTEND
 
@@ -137,6 +147,7 @@ class RetractCommand(MotionCommand):
         super().__init__(*args, **kwargs)
 
     @property
+    @override
     def opcode(self) -> Opcode:
         return Opcode.RETRACT
 
@@ -147,8 +158,14 @@ class StopCommand(Command):
     """
 
     @property
+    @override
     def opcode(self) -> Opcode:
         return Opcode.STOP
+
+    @property
+    @override
+    def operands(self) -> list[str]:
+        return []
 
 
 class NotACommandError(ValueError):

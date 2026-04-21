@@ -1,5 +1,5 @@
-from data import Data
-from session import Session
+from .data import Data
+from .session import Session
 
 from abc import ABC, abstractmethod
 import csv

@@ -162,12 +162,12 @@ class DataBuilder:
         with self._lock:
             self._count += 1
             # Append each field value to its corresponding list.
-            self._table[FieldKind.TIMESTAMP_US].append(point.timestamp_us)
-            self._table[FieldKind.ANGLE_RAD].append(point.angle_rad)
-            self._table[FieldKind.FORCE_N].append(point.force_n)
-            self._table[FieldKind.MOMENT_NM].append(point.moment_nm)
-            self._table[FieldKind.STRESS_PA].append(point.stress_pa)
-            self._table[FieldKind.ROT_STIFFNESS_NMPR].append(point.rot_stiffness_nmpr)
+            self._table[FieldKind.TIMESTAMP_US.value].append(point.timestamp_us)
+            self._table[FieldKind.ANGLE_RAD.value].append(point.angle_rad)
+            self._table[FieldKind.FORCE_N.value].append(point.force_n)
+            self._table[FieldKind.MOMENT_NM.value].append(point.moment_nm)
+            self._table[FieldKind.STRESS_PA.value].append(point.stress_pa)
+            self._table[FieldKind.ROT_STIFFNESS_NMPR.value].append(point.rot_stiffness_nmpr)
 
     @property
     def data(self) -> Data:

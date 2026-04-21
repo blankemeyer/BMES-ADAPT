@@ -1,18 +1,18 @@
-from arduino import Arduino, ArduinoObserver
-from command import ExtendCommand, RetractCommand, SetForceCommand, StopCommand
-from data import DataProcessor
-from export import ExportManager
-from session import Session
-import util
+from .arduino import Arduino, ArduinoObserver
+from .arduino.state import StateKind
+from .command import ExtendCommand, RetractCommand, SetForceCommand, StopCommand
+from .data import DataProcessor, FieldKind, Measurement
+from .export import ExportManager
+from .session import Session
+from . import util
 
 from abc import ABC, abstractmethod
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 import matplotlib.pyplot as plt
 import tkinter as tk
 from tkinter import Tk, ttk, filedialog, simpledialog, messagebox
+from typing import override
 
-
-NEWTONS_PER_LBF = 4.44822
 
 # TODO
 DEFAULT_LEVER_ARM_M = 0
@@ -83,9 +83,9 @@ class Plot(Widget):
             y_data: The list of Y values.
         """
         self._ax.clear()
+        self._set_labels()
         if len(x_data) > 0:
             self._ax.plot(x_data, y_data, marker='.')
-            self._set_labels()
             self._ax.set_xlim(min(x_data) - 2, max(x_data) + 2)
             self._ax.set_ylim(min(y_data) - 0.2, max(y_data) + 0.2)
 
@@ -181,9 +181,8 @@ class MaterialListbox(Widget):
 
 
 class ConnectDialog:
-    def __init__(self, master, ui, arduino):
+    def __init__(self, master, arduino):
         self._arduino = arduino
-        self._ui = ui
         self._win = tk.Toplevel(master)
         self._init_win(master)
         self._layout_win()
@@ -236,7 +235,6 @@ class ConnectDialog:
         (item,) = self._port_tree.selection()
         port = self._port_tree.item(item, option="text")
         self._arduino.connect(port)
-        self._ui.notify_connect()
         self.close()
 
     def close(self):
@@ -348,7 +346,7 @@ class Ui(ArduinoObserver):
     def _init_data_ctl_frame(self):
         self._data_toggle = ttk.Button(self._data_ctl_frame)
         self._clear_btn = ttk.Button(
-            self._data_ctl_frame, text="Clear", command=self._clear_plots
+            self._data_ctl_frame, text="Clear", command=self._clear_data
         )
 
         self._setup_start_button()
@@ -534,7 +532,7 @@ class Ui(ArduinoObserver):
     def close(self):
         # Detach ourself from the Arduino now so it will not try to interact
         # with Tk objects after Tk has shutdown.
-        self._arduino.unset_observer()
+        self._arduino.set_observer(None)
         self._root.quit()
 
     def run(self):
@@ -585,13 +583,31 @@ class Ui(ArduinoObserver):
         self._new_mat_name_entry.delete(0, tk.END)
         self._new_mat_value_entry.delete(0, tk.END)
 
-    def notify_connect(self):
+    @override
+    def notify_connection_made(self):
         self._enable_arduino_ui()
         self._setup_disconnect_button()
 
-    def notify_disconnect(self):
+    @override
+    def notify_connection_lost(self):
         self._disable_arduino_ui()
         self._setup_connect_button()
+
+    @override
+    def notify_measurement(self, measure: Measurement):
+        self._data_proc.feed(measure)
+        self._update_data()
+
+    def _update_data(self):
+        data = self._data_proc.data
+        self._am_plot.update(data.get_field_values(FieldKind.ANGLE_RAD), data.get_field_values(FieldKind.MOMENT_NM))
+        # TODO
+        # self._ss_plot.update(data.get_field_values(FieldKind.STRAIN), data.get_field_values(FieldKind.STRESS_PA))
+
+    @override
+    def notify_state(self, kind: StateKind):
+        print(kind)
+        # TODO
 
     def _setup_connect_button(self):
         self._conn_toggle.configure(text="Connect...")
@@ -647,21 +663,21 @@ class Ui(ArduinoObserver):
             w.state([state])
 
     def _show_connect_dialog(self):
-        ConnectDialog(self._root, self, self._arduino).run()
+        ConnectDialog(self._root, self._arduino).run()
 
     def _disconnect(self):
         self._arduino.disconnect()
-        self.notify_disconnect()
 
     def _start_data_collection(self):
-        # TODO
+        self._clear_data()
+        self._arduino.enable_continuous_measurement()
         self._setup_stop_button()
 
     def _stop_data_collection(self):
-        # TODO
+        self._arduino.disable_continuous_measurement()
         self._setup_start_button()
 
-    def _clear_plots(self):
+    def _clear_data(self):
         self._data_proc.clear()
         self._am_plot.clear()
         self._ss_plot.clear()
