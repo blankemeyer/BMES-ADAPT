@@ -83,9 +83,9 @@ class Plot(Widget):
             y_data: The list of Y values.
         """
         self._ax.clear()
+        self._set_labels()
         if len(x_data) > 0:
             self._ax.plot(x_data, y_data, marker='.')
-            self._set_labels()
             self._ax.set_xlim(min(x_data) - 2, max(x_data) + 2)
             self._ax.set_ylim(min(y_data) - 0.2, max(y_data) + 0.2)
 
