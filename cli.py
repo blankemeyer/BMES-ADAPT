@@ -6,13 +6,13 @@ from pathlib import Path
 from typing import Optional
 
 
-class AppKind(Enum):
+class FrontendKind(Enum):
     UI = 0
     # TODO: shell
 
 
 DEFAULT_LOG_LEVEL = logging.WARNING
-DEFAULT_APP_KIND = AppKind.UI
+DEFAULT_FRONTEND_KIND = FrontendKind.UI
 
 
 @dataclass
@@ -20,9 +20,10 @@ class Args:
     """
     Parsed command-line options.
     """
+
     log_level: int
     log_filepath: Optional[Path]
-    app_kind: AppKind
+    frontend_kind: FrontendKind
 
 
 LOG_LEVEL_MAP = {
@@ -34,17 +35,17 @@ LOG_LEVEL_MAP = {
     "CRITICAL": logging.CRITICAL,
 }
 
-APP_KIND_MAP = {
-    "ui": AppKind.UI,
+FRONTEND_KIND_MAP = {
+    "ui": FrontendKind.UI,
     # TODO: shell
     # Allow 'gui' as a synonym of 'ui'
-    "gui": AppKind.UI,
+    "gui": FrontendKind.UI,
 }
 
 
 def parse_log_level(parser: ArgumentParser, s: str) -> int:
     """
-    Parses the value for the `--log-level` option.
+    Parses the value for the '--log-level' option.
 
     Integer values and named logging levels are supported.
     """
@@ -59,14 +60,14 @@ def parse_log_level(parser: ArgumentParser, s: str) -> int:
         return LOG_LEVEL_MAP[key]
 
 
-def parse_app_kind(parser: ArgumentParser, s: str) -> AppKind:
+def parse_frontend_kind(parser: ArgumentParser, s: str) -> FrontendKind:
     """
-    Parses the value for the `--app` option.
+    Parses the value for the '--frontend' option.
     """
     try:
-        return APP_KIND_MAP[s]
+        return FRONTEND_KIND_MAP[s]
     except KeyError:
-        parser.error(f"'{s}' is not a known application")
+        parser.error(f"'{s}' is not a known frontend")
 
 
 def parse_args() -> Args:
@@ -74,9 +75,22 @@ def parse_args() -> Args:
     Parses command-line arguments.
     """
     parser = ArgumentParser(description="ADAPT client")
-    parser.add_argument("--log-level")
-    parser.add_argument("--log-file")
-    parser.add_argument("--app")
+    parser.add_argument(
+        "--log-level",
+        help=(
+            "set the severity filter for log messages."
+            " Options: NOTSET, DEBUG, INFO, WARNING, ERROR, CRITICAL, {integer}."
+            " (default: WARNING)"
+        ),
+    )
+    parser.add_argument(
+        "--log-file",
+        metavar="FILE",
+        help="set the output file for log messages. (default: stderr)",
+    )
+    parser.add_argument(
+        "--frontend", help="select the client frontend. Options: ui. (default: ui)"
+    )
     ns = parser.parse_args()
 
     log_level = DEFAULT_LOG_LEVEL
@@ -87,8 +101,8 @@ def parse_args() -> Args:
     if ns.log_file is not None:
         log_filepath = Path(ns.log_file)
 
-    app_kind = DEFAULT_APP_KIND
-    if ns.app is not None:
-        app_kind = parse_app_kind(parser, ns.app)
+    frontend_kind = DEFAULT_FRONTEND_KIND
+    if ns.frontend is not None:
+        frontend_kind = parse_frontend_kind(parser, ns.frontend)
 
-    return Args(log_level, log_filepath, app_kind)
+    return Args(log_level, log_filepath, frontend_kind)
