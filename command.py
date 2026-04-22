@@ -304,7 +304,8 @@ def parse_command(s: str) -> Command:
         raise NotACommandError("missing opcode")
 
     opcode_str = s[0]
-    operands = s[1:].split(",")
+    operands_str = s[1:]
+    operands = operands_str.split(",") if len(operands_str) > 0 else []
 
     try:
         make_parser = COMMAND_PARSER_MAP[opcode_str]
