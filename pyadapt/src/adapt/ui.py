@@ -1,13 +1,15 @@
-from arduino import Arduino, ArduinoObserver
-from command import ExtendCommand, RetractCommand, SetForceCommand, StopCommand
-from data import DataProcessor, FieldKind, Measurement
-from export import ExportManager
-from session import Session
-import util
+from .arduino import Arduino, ArduinoObserver
+from .command import ExtendCommand, RetractCommand, SetForceCommand, StopCommand
+from .data import DataProcessor, FieldKind, Measurement
+from .export import ExportManager
+from .session import Session
+from . import util
 
-from abc import ABC, abstractmethod
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 import matplotlib.pyplot as plt
+
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
 import tkinter as tk
 from tkinter import Tk, ttk, filedialog, simpledialog, messagebox
 from typing import override
