@@ -1,4 +1,5 @@
 from command import Command
+from data import Measurement
 
 import serial
 import serial.threaded
@@ -93,9 +94,35 @@ class NoConnectionException(Exception):
 
 
 class ArduinoObserver(ABC):
-     @abstractmethod
-     def notify_disconnect(self):
-         pass
+    """
+    A consumer of Arduino-related events.
+    """
+
+    @abstractmethod
+    def notify_connect(self):
+        """
+        This method is called when a connection has been established with the
+        Arduino.
+        """
+        pass
+
+    @abstractmethod
+    def notify_disconnect(self):
+        """
+        This method is called when the connection with the Arduino is broken.
+        """
+        pass
+
+    @abstractmethod
+    def notify_measurement(self, measure: Measurement):
+        """
+        This method is called when a measurement has been received from the
+        Arduino.
+
+        Args:
+            measure: The incoming measurement.
+        """
+        pass
 
 
 class Arduino:

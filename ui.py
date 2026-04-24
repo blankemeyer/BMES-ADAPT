@@ -1,6 +1,6 @@
 from arduino import Arduino, ArduinoObserver
 from command import ExtendCommand, RetractCommand, SetForceCommand, StopCommand
-from data import DataProcessor
+from data import DataProcessor, FieldKind, Measurement
 from export import ExportManager
 from session import Session
 import util
@@ -596,6 +596,7 @@ class Ui(ArduinoObserver):
         self._new_mat_name_entry.delete(0, tk.END)
         self._new_mat_value_entry.delete(0, tk.END)
 
+    @override
     def notify_connect(self):
         self._enable_arduino_ui()
         self._setup_disconnect_button()
@@ -604,6 +605,20 @@ class Ui(ArduinoObserver):
     def notify_disconnect(self):
         self._disable_arduino_ui()
         self._setup_connect_button()
+
+    @override
+    def notify_measurement(self, measure: Measurement):
+        self._data_proc.feed(measure)
+        self._update_data()
+
+    def _update_data(self):
+        data = self._data_proc.data
+
+        self._am_plot.update(
+            data.get_field_values(FieldKind.ANGLE_RAD),
+            data.get_field_values(FieldKind.MOMENT_NM)
+        )
+        # TODO: stress-strain plot
 
     def _setup_connect_button(self):
         self._conn_toggle.configure(text="Connect...")
