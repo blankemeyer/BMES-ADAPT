@@ -15,7 +15,7 @@ DEFAULT_LOG_LEVEL = logging.WARNING
 DEFAULT_FRONTEND_KIND = FrontendKind.UI
 
 
-@dataclass
+@dataclass(frozen=True)
 class Args:
     """
     Parsed command-line options.
