@@ -53,7 +53,7 @@ class Command(ABC):
         """
         The list of operands, if any.
         """
-        return []
+        pass
 
     def __str__(self) -> str:
         return self.opcode.value + ",".join(self.operands)
@@ -68,6 +68,11 @@ class MeasureCommand(Command):
     @override
     def opcode(self) -> Opcode:
         return Opcode.MEASURE
+
+    @property
+    @override
+    def operands(self) -> list[str]:
+        return []
 
 
 class SetForceCommand(Command):
@@ -156,6 +161,11 @@ class StopCommand(Command):
     @override
     def opcode(self) -> Opcode:
         return Opcode.STOP
+
+    @property
+    @override
+    def operands(self) -> list[str]:
+        return []
 
 
 class NotACommandError(ValueError):
