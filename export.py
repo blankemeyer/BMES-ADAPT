@@ -3,6 +3,7 @@ from session import Session
 
 from abc import ABC, abstractmethod
 import csv
+from typing import override
 
 
 class Exporter(ABC):
@@ -12,6 +13,7 @@ class Exporter(ABC):
 
 
 class CSVExporter(Exporter):
+    @override
     def export(self, session: Session, data: Data):
         path = session.get_export_path(".csv")
         with open(path, "w", newline="") as file:
@@ -36,6 +38,7 @@ class CSVExporter(Exporter):
 
 
 class PDFExporter(Exporter):
+    @override
     def export(self, session: Session, data: Data):
         path = session.get_export_path(".pdf")
         # TODO

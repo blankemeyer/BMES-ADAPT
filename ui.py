@@ -10,6 +10,7 @@ from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 import matplotlib.pyplot as plt
 import tkinter as tk
 from tkinter import Tk, ttk, filedialog, simpledialog, messagebox
+from typing import override
 
 
 NEWTONS_PER_LBF = 4.44822
@@ -103,9 +104,11 @@ class Plot(Widget):
         """
         self.update([], [])
 
+    @override
     def pack(self, *args, **kwargs):
         self._canvas.get_tk_widget().pack(*args, **kwargs)
 
+    @override
     def grid(self, *args, **kwargs):
         self._canvas.get_tk_widget().grid(*args, **kwargs)
 
@@ -123,9 +126,11 @@ class DirectoryEntry(Widget):
     def get(self) -> str:
         return self._var.get()
 
+    @override
     def pack(self, **kwargs):
         self._entry.pack(**kwargs)
 
+    @override
     def grid(self, **kwargs):
         self._entry.grid(**kwargs)
 
@@ -146,9 +151,11 @@ class YoungsModulusSpinbox(Widget):
         self._spinbox.delete(0, tk.END)
         self._spinbox.insert(0, str(val))
 
+    @override
     def pack(self, **kwargs):
         self._spinbox.pack(**kwargs)
 
+    @override
     def grid(self, **kwargs):
         self._spinbox.grid(**kwargs)
 
@@ -173,9 +180,11 @@ class MaterialListbox(Widget):
             return ""
         return self._listbox.get(selection[0])
 
+    @override
     def pack(self, **kwargs):
         self._listbox.pack(**kwargs)
 
+    @override
     def grid(self, **kwargs):
         self._listbox.grid(**kwargs)
 
@@ -264,9 +273,11 @@ class Notes(Widget):
             self._text.delete("1.0", tk.END)
             self._text.insert(tk.END, text)
 
+    @override
     def pack(self, **kwargs):
         self._text.pack(**kwargs)
 
+    @override
     def grid(self, **kwargs):
         self._text.grid(**kwargs)
 
@@ -589,6 +600,7 @@ class Ui(ArduinoObserver):
         self._enable_arduino_ui()
         self._setup_disconnect_button()
 
+    @override
     def notify_disconnect(self):
         self._disable_arduino_ui()
         self._setup_connect_button()

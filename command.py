@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from enum import Enum
-from typing import Optional
+from typing import Optional, override
 
 
 class Opcode(Enum):
@@ -65,6 +65,7 @@ class MeasureCommand(Command):
     """
 
     @property
+    @override
     def opcode(self) -> Opcode:
         return Opcode.MEASURE
 
@@ -82,10 +83,12 @@ class SetForceCommand(Command):
         self._force_lb = force_lb
 
     @property
+    @override
     def opcode(self) -> Opcode:
         return Opcode.SET_FORCE
 
     @property
+    @override
     def operands(self) -> list[str]:
         return [str(self._force_lb)]
 
@@ -105,6 +108,7 @@ class MotionCommand(Command):
         self._duration_ms = duration_ms
 
     @property
+    @override
     def operands(self) -> list[str]:
         return [] if self._duration_ms is None else [str(self._duration_ms)]
 
@@ -121,6 +125,7 @@ class ExtendCommand(MotionCommand):
         super().__init__(*args, **kwargs)
 
     @property
+    @override
     def opcode(self) -> Opcode:
         return Opcode.EXTEND
 
@@ -137,6 +142,7 @@ class RetractCommand(MotionCommand):
         super().__init__(*args, **kwargs)
 
     @property
+    @override
     def opcode(self) -> Opcode:
         return Opcode.RETRACT
 
@@ -147,6 +153,7 @@ class StopCommand(Command):
     """
 
     @property
+    @override
     def opcode(self) -> Opcode:
         return Opcode.STOP
 
@@ -191,9 +198,11 @@ class ExactExpectedOperandCount(ExpectedOperandCount):
     def __init__(self, exact_count: int):
         self._exact_count = exact_count
 
+    @override
     def check(self, actual_count: int) -> bool:
         return actual_count == self._exact_count
 
+    @override
     def __str__(self):
         return f"{self._exact_count}"
 
@@ -205,9 +214,11 @@ class RangeExpectedOperandCount(ExpectedOperandCount):
         self._min_count = min_count
         self._max_count = max_count
 
+    @override
     def check(self, actual_count: int) -> bool:
         return self._min_count <= actual_count and actual_count <= self._max_count
 
+    @override
     def __str__(self):
         return f"{self._min_count}-{self._max_count}"
 
@@ -235,6 +246,7 @@ class NullaryCommandParser(CommandParser):
     def __init__(self, make_cmd: Callable[[], Command]):
         self._make_cmd = make_cmd
 
+    @override
     def parse(self, operands: list[str]) -> Command:
         expect_operand_count(operands, ExactExpectedOperandCount(0))
         return self._make_cmd()
@@ -248,6 +260,7 @@ class MotionCommandParser(CommandParser):
     def __init__(self, make_cmd: Callable[[Optional[int]], MotionCommand]):
         self._make_cmd = make_cmd
 
+    @override
     def parse(self, operands: list[str]) -> Command:
         expect_operand_count(operands, RangeExpectedOperandCount(0, 1))
 
@@ -266,6 +279,7 @@ class SetForceCommandParser(CommandParser):
     A parser for the set-force command.
     """
 
+    @override
     def parse(self, operands: list[str]) -> Command:
         expect_operand_count(operands, ExactExpectedOperandCount(1))
 

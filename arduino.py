@@ -7,6 +7,7 @@ from serial import Serial
 from abc import ABC, abstractmethod
 from collections import deque
 from threading import Thread
+from typing import override
 
 SERIAL_BAUD = 9600
 
@@ -34,14 +35,17 @@ class Protocol(serial.threaded.LineReader):
         self._conn = conn
         self._input_queue = input_queue
 
+    @override
     def connection_made(self, transport):
         # TODO
         super().connection_made(transport)
 
+    @override
     def connection_lost(self, exc):
         super().connection_lost(exc)
         self._conn._notify_lost()
 
+    @override
     def handle_line(self, line: str):
         self._input_queue.push_line(line)
 
