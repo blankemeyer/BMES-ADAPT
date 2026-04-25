@@ -10,6 +10,7 @@ import matplotlib.pyplot as plt
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from enum import StrEnum
 import tkinter as tk
 from tkinter import Tk, ttk, filedialog, simpledialog, messagebox
 from typing import override
@@ -43,6 +44,23 @@ PLACEHOLDER_DIRECTORY_TEXT = "Enter directory path"
 YOUNGS_MODULUS_MAP = {
     "Carbon fiber reinforced plastic": 150,  # TODO
 }
+
+
+class UiEvent(StrEnum):
+    """
+    A kind of custom virtual Tk event used by the UI.
+
+    Attributes:
+        NEW_DATA: Indicates that new data has been received from the Arduino,
+                    and that the plots should be updated.
+        CONNECTION_MADE: Indicates that a connection was made with the Arduino.
+        CONNECTION_LOST: Indicates that the connection with the Arduino was
+                           broken.
+    """
+
+    NEW_DATA = "<<NewData>>"
+    CONNECTION_MADE = "<<ConnectionMade>>"
+    CONNECTION_LOST = "<<ConnectionLost>>"
 
 
 class Widget(ABC):
@@ -310,6 +328,7 @@ class Ui(ArduinoObserver):
         self._root = Tk()
         self._use_arrow_keys = tk.BooleanVar(master=self._root, value=True)
         self._register_styles()
+        self._register_event_handlers()
         self._init_root()
         self._disable_arduino_ui()
 
@@ -340,6 +359,11 @@ class Ui(ArduinoObserver):
             "SelectedActuatorSection.TLabelframe.Label",
             background="#e8f0ff",
         )
+
+    def _register_event_handlers(self):
+        self._root.bind(UiEvent.NEW_DATA, lambda _ev: self._handle_new_data())
+        self._root.bind(UiEvent.CONNECTION_MADE, lambda _ev: self._handle_connection_made())
+        self._root.bind(UiEvent.CONNECTION_LOST, lambda _ev: self._handle_connection_lost())
 
     def _init_root(self):
         self._root.title("Data Visualizer")
@@ -795,27 +819,25 @@ class Ui(ArduinoObserver):
 
     @override
     def notify_connect(self):
-        self._enable_arduino_ui()
-        self._setup_disconnect_button()
+        self._root.event_generate(UiEvent.CONNECTION_MADE)
 
     @override
     def notify_disconnect(self):
-        self._disable_arduino_ui()
-        self._setup_connect_button()
+        self._root.event_generate(UiEvent.CONNECTION_LOST)
 
     @override
     def notify_measurement(self, measure: Measurement):
+        # DataProcessor is thread-safe, so this is OK
         self._data_proc.feed(measure)
-        self._update_data()
+        self._root.event_generate(UiEvent.NEW_DATA)
 
-    def _update_data(self):
-        data = self._data_proc.data
+    def _handle_connection_made(self):
+        self._enable_arduino_ui()
+        self._setup_disconnect_button()
 
-        self._am_plot.update(
-            data.get_field_values(FieldKind.ANGLE_RAD),
-            data.get_field_values(FieldKind.MOMENT_NM)
-        )
-        # TODO: stress-strain plot
+    def _handle_connection_lost(self):
+        self._disable_arduino_ui()
+        self._setup_connect_button()
 
     def _setup_connect_button(self):
         self._conn_toggle.configure(text="Connect...")
@@ -877,6 +899,15 @@ class Ui(ArduinoObserver):
     def _disconnect(self):
         self._arduino.disconnect()
         self.notify_disconnect()
+
+    def _handle_new_data(self):
+        data = self._data_proc.data
+
+        self._am_plot.update(
+            data.get_field_values(FieldKind.ANGLE_RAD),
+            data.get_field_values(FieldKind.MOMENT_NM)
+        )
+        # TODO: stress-strain plot
 
     def _start_data_collection(self):
         # TODO
