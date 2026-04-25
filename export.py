@@ -1,21 +1,21 @@
+from data import Data
+from session import Session
+
 from abc import ABC, abstractmethod
 import csv
-from data import DataPoint
-
+from typing import override
 
 
 class Exporter(ABC):
-    def export(self, prefix, data: list[DataPoint]):
-        return self._export(str(prefix), data)
-
     @abstractmethod
-    def _export(self, prefix: str, data: list[DataPoint]):
+    def export(self, session: Session, data: Data):
         pass
 
 
 class CSVExporter(Exporter):
-    def _export(self, prefix: str, data: list[DataPoint]):
-        path = prefix + ".csv"
+    @override
+    def export(self, session: Session, data: Data):
+        path = session.get_export_path(".csv")
         with open(path, "w", newline="") as file:
             writer = csv.writer(file)
             title_row = [
@@ -26,29 +26,30 @@ class CSVExporter(Exporter):
                 "Rot. Stiffness (Nm/rad)",
             ]
             writer.writerow(title_row)
-            for point in data:
-                point_row = [
-                    point.timestamp_us,
-                    point.angle_rad,
-                    point.moment_nm,
-                    point.force_n,
-                    point.rot_stiffness_nmpr,
+            for p in data:
+                data_row = [
+                    p.timestamp_us,
+                    p.angle_rad,
+                    p.moment_nm,
+                    p.force_n,
+                    p.rot_stiffness_nmpr,
                 ]
-                writer.writerow(point_row)
+                writer.writerow(data_row)
 
 
 class PDFExporter(Exporter):
-    def _export(self, prefix: str, data: list[DataPoint]):
+    @override
+    def export(self, session: Session, data: Data):
+        path = session.get_export_path(".pdf")
         # TODO
         pass
 
 
 class NotesExporter:
-    def export(self, prefix: str, notes: str):
-        path = prefix + "_notes.txt"
+    def export(self, session: Session, notes: str):
+        path = session.get_export_path("_notes.txt")
         with open(path, "w", newline="") as file:
             file.write(notes)
-        
 
 
 class ExportManager:
@@ -57,17 +58,17 @@ class ExportManager:
         self._pdf_exporter = PDFExporter()
         self._notes_exporter = NotesExporter()
 
-    def export_csv(self, name, data: list[DataPoint]):
-        self._csv_exporter.export(name, data)
+    def export_csv(self, session: Session, data: Data):
+        self._csv_exporter.export(session, data)
 
-    def export_pdf(self, name, data: list[DataPoint]):
-        self._pdf_exporter.export(name, data)
+    def export_pdf(self, session: Session, data: Data):
+        self._pdf_exporter.export(session, data)
 
-    def export_notes(self, name, notes: str):
-        self._notes_exporter.export(name, notes)
+    def export_notes(self, session: Session, notes: str):
+        self._notes_exporter.export(session, notes)
 
-    def export_all(self, name, data: list[DataPoint], notes: str):
+    def export_all(self, session: Session, data: Data, notes: str):
         # TODO: This could use multithreading
-        self.export_csv(name, data)
-        self.export_pdf(name, data)
-        self.export_notes(name, notes)
+        self.export_csv(session, data)
+        self.export_pdf(session, data)
+        self.export_notes(session, notes)
