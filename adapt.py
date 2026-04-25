@@ -1,30 +1,24 @@
-from arduino import Arduino
-import cli
-from ui import Ui
+#!/usr/bin/env python3
 
-import logging
+from pathlib import Path
+import runpy
+import sys
 
 
-def configure_logging(args: cli.Args):
-    """
-    Configures the logging subsystem based on the command-line options.
-    """
-    kwargs = {"level": args.log_level}
-    if args.log_filepath is not None:
-        # NOTE: The Path is converted to string because the 'basicConfig'
-        #       function does not support pathlib Paths.
-        kwargs["filename"] = str(args.log_filepath)
-
-    logging.basicConfig(**kwargs)
+def insert_module_search_path():
+    this_path = Path(__file__).resolve()
+    project_path = this_path.parent
+    search_path = project_path / "pyadapt/src"
+    sys.path.insert(0, str(search_path))
 
 
 def main():
-    args = cli.parse_args()
-    configure_logging(args)
-
-    with Arduino() as arduino:
-        Ui(arduino).run()
+    insert_module_search_path()
+    runpy.run_module("adapt")
 
 
 if __name__ == "__main__":
     main()
+else:
+    print("This file must be executed as a script.")
+    sys.exit(1)
