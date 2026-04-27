@@ -15,11 +15,8 @@ from tkinter import Tk, ttk, filedialog, simpledialog, messagebox
 from typing import override
 
 
-NEWTONS_PER_LBF = 4.44822
-
-# TODO
-DEFAULT_LEVER_ARM_M = 0
-DEFAULT_FORCE_AREA_M2 = 0
+DEFAULT_LEVER_ARM_M = 0.3683
+DEFAULT_FORCE_AREA_M2 = 0.00003848451
 
 FIGURE_WIDTH = 5
 FIGURE_HEIGHT = 3
