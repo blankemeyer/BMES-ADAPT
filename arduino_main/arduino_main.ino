@@ -22,7 +22,7 @@
 #define HALL_RETRACT_PIN 4
 #define HALL_EXTEND_PIN 3
 
-#define GYRO_ZERO_RATE_LEVEL_RAD_PER_MS -0.000012f
+#define GYRO_ZERO_RATE_LEVEL_RAD_PER_S -0.009843656981f
 
 #define DEG_PER_RAD 57.295779513082320876798154814105f
 
@@ -41,11 +41,8 @@ public:
     sensors_event_t accel, gyro, temp;
 
     this->LSM6DS.getEvent(&accel, &gyro, &temp);
-    Serial.println(gyro.gyro.x);
-    float AngularRateRadPerMs =
-        (this->getRawGyroRate(gyro) / 1000.f) - GYRO_ZERO_RATE_LEVEL_RAD_PER_MS;
+    float AngularRateRadPerMs = (this->getRawGyroRate(gyro) - GYRO_ZERO_RATE_LEVEL_RAD_PER_S) / 1000.f;
     this->Angle += AngularRateRadPerMs * DtMs;
-    Serial.println(this->Angle);
   }
 
   float getAngle() { return this->Angle; }
