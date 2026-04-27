@@ -6,16 +6,14 @@ from enum import Enum
 from typing import override
 
 
-NEWTONS_PER_LBF = 4.44822
-
-
 def parse_measurement(line: str) -> Measurement:
-    timestamp_us = 0  # TODO
     # TODO: handle error
-    angle_rad, force_lb = map(float, line.split(",", maxsplit=1))
-    force_n = NEWTONS_PER_LBF * force_lb
+    words = line.split(",")
+    timestamp_us = int(words[0])
+    angle_deg = float(words[1])
+    force_n = float(words[2])
 
-    return Measurement(timestamp_us, angle_rad, force_n)
+    return Measurement(timestamp_us, angle_deg, force_n)
 
 
 class StateContext(ABC):

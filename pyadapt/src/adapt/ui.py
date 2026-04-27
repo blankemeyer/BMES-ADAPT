@@ -409,7 +409,8 @@ class Ui(ArduinoObserver):
         self._init_right_frame()
 
     def _init_data_frame(self):
-        self._am_plot = Plot(self._data_frame, x_label="Angle (rad)", y_label="Moment (Nm)")
+        self._time_angle_plot = Plot(self._data_frame, x_label="Time", y_label="Angle (deg)")
+        self._time_force_plot = Plot(self._data_frame, x_label="Time", y_label="Force (lb)")
         self._ss_plot = Plot(self._data_frame, x_label="Strain", y_label="Stress (Pa)")
         self._data_ctl_frame = ttk.Frame(self._data_frame)
 
@@ -554,7 +555,8 @@ class Ui(ArduinoObserver):
 
     def _layout_data_frame(self):
         self._data_ctl_frame.pack(side=tk.TOP, fill=tk.X)
-        self._am_plot.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
+        self._time_angle_plot.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
+        self._time_force_plot.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
         self._ss_plot.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
 
         self._layout_data_ctl_frame()
@@ -909,9 +911,13 @@ class Ui(ArduinoObserver):
     def _handle_new_data(self):
         data = self._data_proc.data
 
-        self._am_plot.update(
-            data.get_field_values(FieldKind.ANGLE_RAD),
-            data.get_field_values(FieldKind.MOMENT_NM)
+        self._time_angle_plot.update(
+            data.get_field_values(FieldKind.TIMESTAMP_US),
+            data.get_field_values(FieldKind.ANGLE_DEG)
+        )
+        self._time_force_plot.update(
+            data.get_field_values(FieldKind.TIMESTAMP_US),
+            data.get_field_values(FieldKind.FORCE_LB)
         )
         # TODO: stress-strain plot
 
@@ -929,7 +935,8 @@ class Ui(ArduinoObserver):
 
     def _clear_plots(self):
         self._data_proc.clear()
-        self._am_plot.clear()
+        self._time_angle_plot.clear()
+        self._time_force_plot.clear()
         self._ss_plot.clear()
 
     def _export_all(self):

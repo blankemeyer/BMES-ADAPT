@@ -200,6 +200,8 @@ void serveMeasureCommand(char const *Args) {
   float const force = Scale.get_units(); // get force
   float const angle = DEG_PER_RAD * IMU.getAngle();
 
+  Serial.print(micros());
+  Serial.print(",");
   Serial.print(angle); // update based on calibration factor and calcuation
   Serial.print(",");
   Serial.print(force);

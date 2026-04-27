@@ -6,6 +6,8 @@ import threading
 
 FIELD_COUNT = 6
 
+LBS_PER_NEWTON = 0.224809
+
 
 def div_or_inf(a: float, b: float) -> float:
     """
@@ -29,12 +31,12 @@ class Measurement:
     Attributes:
         timestamp_us: The time of measurement, as reported by the Arduino
                         micros() function.
-        angle_rad: The angle of deflection, in radians.
+        angle_deg: The angle of deflection, in degrees.
         force_n: The force registered by the load cell, in newtons.
     """
 
     timestamp_us: int
-    angle_rad: float
+    angle_deg: float
     force_n: float
 
 
@@ -45,9 +47,9 @@ class FieldKind(Enum):
     Attributes:
         TIMESTAMP_US: The time of measurement, as reported by the Arduino
                         micros() function. Has type 'int'.
-        ANGLE_RAD: The angle of deflection, in radians. Has type 'float'.
-        FORCE_N: The force registered by the load cell, in newtons. Has type
-                   'float'.
+        ANGLE_DEG: The angle of deflection, in degrees. Has type 'float'.
+        FORCE_LB: The force registered by the load cell, in pounds. Has type
+                    'float'.
         MOMENT_NM: The torque, in newton-meters. The lever arm length is the
                      'lever_arm_m' parameter used to construct the
                      DataProcessor. Has type 'float'.
@@ -60,8 +62,8 @@ class FieldKind(Enum):
     """
 
     TIMESTAMP_US = 0
-    ANGLE_RAD = 1
-    FORCE_N = 2
+    ANGLE_DEG = 1
+    FORCE_LB = 2
     MOMENT_NM = 3
     STRESS_PA = 4
     ROT_STIFFNESS_NMPR = 5
@@ -75,8 +77,8 @@ class DataPoint:
     Attributes:
         timestamp_us: The time of measurement, as reported by the Arduino
                         micros() function.
-        angle_rad: The angle of deflection, in radians.
-        force_n: The force registered by the load cell, in newtons.
+        angle_deg: The angle of deflection, in degrees.
+        force_lb: The force registered by the load cell, in pounds.
         moment_nm: The torque, in newton-meters. The lever arm length is the
                      'lever_arm_m' parameter used to construct the
                      DataProcessor.
@@ -87,8 +89,8 @@ class DataPoint:
     """
 
     timestamp_us: int
-    angle_rad: float
-    force_n: float
+    angle_deg: float
+    force_lb: float
     moment_nm: float
     stress_pa: float
     rot_stiffness_nmpr: float
@@ -163,8 +165,8 @@ class DataBuilder:
             self._count += 1
             # Append each field value to its corresponding list.
             self._table[FieldKind.TIMESTAMP_US.value].append(point.timestamp_us)
-            self._table[FieldKind.ANGLE_RAD.value].append(point.angle_rad)
-            self._table[FieldKind.FORCE_N.value].append(point.force_n)
+            self._table[FieldKind.ANGLE_DEG.value].append(point.angle_deg)
+            self._table[FieldKind.FORCE_LB.value].append(point.force_lb)
             self._table[FieldKind.MOMENT_NM.value].append(point.moment_nm)
             self._table[FieldKind.STRESS_PA.value].append(point.stress_pa)
             self._table[FieldKind.ROT_STIFFNESS_NMPR.value].append(
@@ -203,14 +205,15 @@ class DataProcessor:
         # TODO: is there an idiomatic way to destructure this
         timestamp_us = measure.timestamp_us
         force_n = measure.force_n
-        angle_rad = measure.angle_rad
+        force_lb = LBS_PER_NEWTON * force_n
+        angle_deg = measure.angle_deg
 
         moment_nm = self._lever_arm_m * force_n
         stress_pa = div_or_inf(force_n, self._force_area_m2)
-        rot_stiffness_nmpr = div_or_inf(moment_nm, angle_rad)
+        rot_stiffness_nmpr = div_or_inf(moment_nm, angle_deg)
 
         data_point = DataPoint(
-            timestamp_us, angle_rad, force_n, moment_nm, stress_pa, rot_stiffness_nmpr
+            timestamp_us, angle_deg, force_lb, moment_nm, stress_pa, rot_stiffness_nmpr
         )
         self._data_builder.append(data_point)
 
