@@ -1,5 +1,5 @@
-from .command import Command
-from .data import Measurement
+from ..command import Command
+from ..data import Measurement
 
 import serial
 import serial.threaded
