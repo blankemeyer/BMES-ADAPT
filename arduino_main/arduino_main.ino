@@ -158,7 +158,6 @@ struct Angles {
 
 void setupLinearActuator() {
   LinAct.begin();
-  LinAct.home();
 }
 
 void setupScale() {
@@ -194,8 +193,6 @@ void setup() {
   delay(1000);
   Serial.print("a");
   Serial.flush();
-
-  LinAct.startPid();
 
   LastTimeMs = millis();
 }
