@@ -3,13 +3,12 @@ from .command import ExtendCommand, RetractCommand, SetForceCommand, StopCommand
 from .data import DataProcessor, FieldKind, Measurement
 from .export import ExportManager
 from .session import Session
-from . import util
+from . import arduino, util
 
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 import matplotlib.pyplot as plt
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
 from enum import StrEnum
 import tkinter as tk
 from tkinter import Tk, ttk, filedialog, simpledialog, messagebox
@@ -56,11 +55,13 @@ class UiEvent(StrEnum):
         CONNECTION_MADE: Indicates that a connection was made with the Arduino.
         CONNECTION_LOST: Indicates that the connection with the Arduino was
                            broken.
+        READY_STATE: Indicates that the Arduino is in the 'ready' state.
     """
 
     NEW_DATA = "<<NewData>>"
     CONNECTION_MADE = "<<ConnectionMade>>"
     CONNECTION_LOST = "<<ConnectionLost>>"
+    READY_STATE = "<<ReadyState>>"
 
 
 class Widget(ABC):
@@ -279,8 +280,7 @@ class ConnectDialog:
     def _connect(self):
         (item,) = self._port_tree.selection()
         port = self._port_tree.item(item, option="text")
-        self._arduino.connect(port)
-        self._ui.notify_connect()
+        self._arduino.open_port(port)
         self.close()
 
     def close(self):
@@ -364,6 +364,7 @@ class Ui(ArduinoObserver):
         self._root.bind(UiEvent.NEW_DATA, lambda _ev: self._handle_new_data())
         self._root.bind(UiEvent.CONNECTION_MADE, lambda _ev: self._handle_connection_made())
         self._root.bind(UiEvent.CONNECTION_LOST, lambda _ev: self._handle_connection_lost())
+        self._root.bind(UiEvent.READY_STATE, lambda _ev: self._handle_ready_state())
 
     def _init_root(self):
         self._root.title("Data Visualizer")
@@ -642,7 +643,8 @@ class Ui(ArduinoObserver):
     def close(self):
         # Detach ourself from the Arduino now so it will not try to interact
         # with Tk objects after Tk has shutdown.
-        self._arduino.unset_observer()
+        self._arduino.set_observer(None)
+        # TODO: must wait until observer is unset
         self._root.quit()
 
     def run(self):
@@ -699,12 +701,12 @@ class Ui(ArduinoObserver):
 
     def _start_key_motion(self, extend: bool):
         if extend:
-            self._app.extend_actuator(KEY_HOLD_MOVE_DURATION_MS)
+            self._arduino.send_command(ExtendCommand(KEY_HOLD_MOVE_DURATION_MS))
         else:
-            self._app.retract_actuator(KEY_HOLD_MOVE_DURATION_MS)
+            self._arduino.send_command(RetractCommand(KEY_HOLD_MOVE_DURATION_MS))
 
     def _stop_key_motion(self):
-        self._app.stop_actuator()
+        self._arduino.send_command(StopCommand())
 
     def _extend_actuator(self):
         self._set_active_actuator_section("manual")
@@ -818,11 +820,11 @@ class Ui(ArduinoObserver):
         self._new_mat_value_entry.delete(0, tk.END)
 
     @override
-    def notify_connect(self):
+    def notify_connection_made(self):
         self._root.event_generate(UiEvent.CONNECTION_MADE)
 
     @override
-    def notify_disconnect(self):
+    def notify_connection_lost(self):
         self._root.event_generate(UiEvent.CONNECTION_LOST)
 
     @override
@@ -830,6 +832,14 @@ class Ui(ArduinoObserver):
         # DataProcessor is thread-safe, so this is OK
         self._data_proc.feed(measure)
         self._root.event_generate(UiEvent.NEW_DATA)
+
+    @override
+    def notify_state(self, kind: arduino.StateKind):
+        if kind == arduino.StateKind.READY:
+            self._root.event_generate(UiEvent.READY_STATE)
+        else:
+            # TODO
+            pass
 
     def _handle_connection_made(self):
         self._enable_arduino_ui()
@@ -897,8 +907,7 @@ class Ui(ArduinoObserver):
         ConnectDialog(self._root, self, self._arduino).run()
 
     def _disconnect(self):
-        self._arduino.disconnect()
-        self.notify_disconnect()
+        self._arduino.close_port()
 
     def _handle_new_data(self):
         data = self._data_proc.data
@@ -910,12 +919,16 @@ class Ui(ArduinoObserver):
         # TODO: stress-strain plot
 
     def _start_data_collection(self):
-        # TODO
+        self._arduino.enable_continuous_measurement()
         self._setup_stop_button()
 
     def _stop_data_collection(self):
-        # TODO
+        self._arduino.disable_continuous_measurement()
         self._setup_start_button()
+
+    def _handle_ready_state(self):
+        # TODO
+        pass
 
     def _clear_plots(self):
         self._data_proc.clear()
