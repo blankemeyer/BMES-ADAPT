@@ -190,8 +190,7 @@ void setup() {
   setupLinearActuator();
   setupScale();
 
-  delay(1000);
-  Serial.print("a");
+  Serial.println("a");
   Serial.flush();
 
   LastTimeMs = millis();
