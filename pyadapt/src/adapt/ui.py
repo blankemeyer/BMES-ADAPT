@@ -1,4 +1,4 @@
-from .arduino import Arduino, ArduinoObserver
+from .arduino import Arduino, ArduinoObserver, ObserverLife
 from .command import ExtendCommand, RetractCommand, SetForceCommand, StopCommand
 from .data import DataProcessor, FieldKind, Measurement
 from .export import ExportManager
@@ -10,6 +10,7 @@ import matplotlib.pyplot as plt
 
 from abc import ABC, abstractmethod
 from enum import StrEnum
+import threading
 import tkinter as tk
 from tkinter import Tk, ttk, filedialog, simpledialog, messagebox
 from typing import override
@@ -313,9 +314,39 @@ class Notes(Widget):
     def grid(self, **kwargs):
         self._text.grid(**kwargs)
 
-class Ui(ArduinoObserver):
+
+class UiArduinoObserver(ArduinoObserver):
+    def __init__(self, root: Tk, data_proc: DataProcessor):
+        self._root = root
+        self._data_proc = data_proc
+
+    @override
+    def notify_connection_made(self):
+        self._root.event_generate(UiEvent.CONNECTION_MADE)
+
+    @override
+    def notify_connection_lost(self):
+        self._root.event_generate(UiEvent.CONNECTION_LOST)
+
+    @override
+    def notify_measurement(self, measure: Measurement):
+        # DataProcessor is thread-safe, so this is OK
+        self._data_proc.feed(measure)
+        self._root.event_generate(UiEvent.NEW_DATA)
+
+    @override
+    def notify_state(self, kind: arduino.StateKind):
+        if kind == arduino.StateKind.READY:
+            self._root.event_generate(UiEvent.READY_STATE)
+        else:
+            # TODO
+            pass
+
+
+class Ui:
     def __init__(self, arduino: Arduino):
         self._arduino = arduino
+        self._observer_life = ObserverLife()
         self._export_mgr = ExportManager()
         self._session = Session()
         # TODO
@@ -640,14 +671,15 @@ class Ui(ArduinoObserver):
         self._cmd_entry.pack(side=tk.RIGHT, fill=tk.X, expand=True)
 
     def close(self):
-        # Detach ourself from the Arduino now so it will not try to interact
-        # with Tk objects after Tk has shutdown.
-        self._arduino.set_observer(None)
-        # TODO: must wait until observer is unset
+        self._observer_life.end()
+        # At this point, we are guaranteed that the event loop will not call
+        # into Tk anymore.
+        
         self._root.quit()
 
     def run(self):
-        self._arduino.set_observer(self)
+        arduino_observer = UiArduinoObserver(self._root, self._data_proc)
+        self._arduino.add_observer(arduino_observer, self._observer_life)
         self._root.mainloop()
 
     def _browse_directory(self):
@@ -817,28 +849,6 @@ class Ui(ArduinoObserver):
         # clear inputs
         self._new_mat_name_entry.delete(0, tk.END)
         self._new_mat_value_entry.delete(0, tk.END)
-
-    @override
-    def notify_connection_made(self):
-        self._root.event_generate(UiEvent.CONNECTION_MADE)
-
-    @override
-    def notify_connection_lost(self):
-        self._root.event_generate(UiEvent.CONNECTION_LOST)
-
-    @override
-    def notify_measurement(self, measure: Measurement):
-        # DataProcessor is thread-safe, so this is OK
-        self._data_proc.feed(measure)
-        self._root.event_generate(UiEvent.NEW_DATA)
-
-    @override
-    def notify_state(self, kind: arduino.StateKind):
-        if kind == arduino.StateKind.READY:
-            self._root.event_generate(UiEvent.READY_STATE)
-        else:
-            # TODO
-            pass
 
     def _handle_connection_made(self):
         self._enable_arduino_ui()

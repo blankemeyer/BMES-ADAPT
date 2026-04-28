@@ -1,6 +1,26 @@
 from .open_port import OpenPortObserver
 
 from abc import abstractmethod
+from collections.abc import Callable
+import threading
+
+
+class ObserverLife:
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._has_ended = False
+
+    def with_(self, f: Callable[[], None]) -> bool:
+        with self._lock:
+            if self._has_ended:
+                return False
+            else:
+                f()
+                return True
+
+    def end(self):
+        with self._lock:
+            self._has_ended = True
 
 
 class ArduinoObserver(OpenPortObserver):
