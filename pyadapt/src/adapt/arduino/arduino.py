@@ -1,4 +1,5 @@
 from .event_loop import (
+    AddObserverEvent,
     ClosePortEvent,
     DisableContinuousMeasurementEvent,
     EnableContinuousMeasurementEvent,
@@ -6,13 +7,10 @@ from .event_loop import (
     OpenPortEvent,
     QuitEvent,
     SendCommandEvent,
-    SetObserverEvent,
 )
-from .observer import ArduinoObserver
+from .observer import ArduinoObserver, ObserverLife
 
 from ..command import Command
-
-from typing import Optional
 
 
 class Arduino:
@@ -33,8 +31,8 @@ class Arduino:
         self._event_loop.sink.publish(QuitEvent())
         self._event_loop.join()
 
-    def set_observer(self, obs: Optional[ArduinoObserver]):
-        self._event_loop.sink.publish(SetObserverEvent(obs))
+    def add_observer(self, obs: ArduinoObserver, life: ObserverLife):
+        self._event_loop.sink.publish(AddObserverEvent(obs, life))
 
     def open_port(self, port_name: str):
         """

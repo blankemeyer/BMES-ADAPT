@@ -1,4 +1,4 @@
-from .observer import ArduinoObserver
+from .observer import ArduinoObserver, ObserverLife
 from .open_port import NoConnectionError, OpenPort, OpenPortObserver
 from .serial import connect, ConnectionObserver
 from .state import StateKind
@@ -12,7 +12,7 @@ from enum import Enum
 import logging
 import threading
 from threading import Thread
-from typing import Optional, override
+from typing import override
 
 
 LOGGER = logging.getLogger(__name__)
@@ -92,21 +92,31 @@ class EventContextOpenPortObserver(OpenPortObserver):
 
     @override
     def notify_measurement(self, measure: Measurement):
-        self._ctx.with_observer(lambda obs: obs.notify_measurement(measure))
+        self._ctx.foreach_observer(lambda obs: obs.notify_measurement(measure))
 
     @override
     def notify_state(self, kind: StateKind):
-        self._ctx.with_observer(lambda obs: obs.notify_state(kind))
+        self._ctx.foreach_observer(lambda obs: obs.notify_state(kind))
+
+
+class ObserverContainer:
+    def __init__(self, obs: ArduinoObserver, life: ObserverLife):
+        self._observer = obs
+        self._life = life
+
+    def with_observer(self, f: Callable[[ArduinoObserver], None]) -> bool:
+        return self._life.with_(lambda: f(self._observer))
 
 
 class EventContext:
     def __init__(self, sink: EventSink):
         self._sink = sink
-        self._observer = None
+        self._obs_containers = []
         self._open_port = None
 
-    def set_observer(self, obs: Optional[ArduinoObserver]):
-        self._observer = obs
+    def add_observer(self, obs: ArduinoObserver, life: ObserverLife):
+        container = ObserverContainer(obs, life)
+        self._obs_containers.append(container)
 
     def open_port(self, port_name: str):
         self.close_port()
@@ -121,10 +131,14 @@ class EventContext:
             self._open_port.close()
             self._open_port = None
 
-    def with_observer(self, f: Callable[[ArduinoObserver], None]):
-        # TODO: log if no observer?
-        if self._observer is not None:
-            f(self._observer)
+    def foreach_observer(self, f: Callable[[ArduinoObserver], None]):
+        new_containers = []
+
+        for container in self._obs_containers:
+            if container.with_observer(lambda obs: f(obs)):
+                new_containers.append(container)
+
+        self._obs_containers = new_containers
 
     def with_connection(self, f: Callable[[OpenPort], None]):
         # TODO: log if no open port?
@@ -146,13 +160,14 @@ class QuitEvent(Event):
         return ControlFlow.BREAK
 
 
-class SetObserverEvent(Event):
-    def __init__(self, obs: Optional[ArduinoObserver]):
+class AddObserverEvent(Event):
+    def __init__(self, obs: ArduinoObserver, life: ObserverLife):
         self._observer = obs
+        self._life = life
 
     @override
     def process(self, ctx: EventContext) -> ControlFlow:
-        ctx.set_observer(self._observer)
+        ctx.add_observer(self._observer, self._life)
         return ControlFlow.CONTINUE
 
 
@@ -163,7 +178,7 @@ class ConnectionMadeEvent(Event):
 
     @override
     def process(self, ctx: EventContext) -> ControlFlow:
-        ctx.with_observer(lambda obs: obs.notify_connection_made())
+        ctx.foreach_observer(lambda obs: obs.notify_connection_made())
         return ControlFlow.CONTINUE
 
 
@@ -174,7 +189,7 @@ class ConnectionLostEvent(Event):
 
     @override
     def process(self, ctx: EventContext) -> ControlFlow:
-        ctx.with_observer(lambda obs: obs.notify_connection_lost())
+        ctx.foreach_observer(lambda obs: obs.notify_connection_lost())
         return ControlFlow.CONTINUE
 
 
