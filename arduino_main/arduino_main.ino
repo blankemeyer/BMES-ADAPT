@@ -9,7 +9,7 @@
 #define SCALE_DOUT_PIN 9
 #define SCALE_SCK_PIN 10
 
-#define SCALE_CALIBRATION_FACTOR -7770.f
+#define SCALE_CALIBRATION_FACTOR 450000.f
 
 #define LIN_ACT_RPWM_PIN 6
 #define LIN_ACT_LPWM_PIN 5
@@ -22,7 +22,7 @@
 #define HALL_RETRACT_PIN 4
 #define HALL_EXTEND_PIN 3
 
-#define GYRO_ZERO_RATE_LEVEL_RAD_PER_MS -0.000012f
+#define GYRO_ZERO_RATE_LEVEL_RAD_PER_S -0.009843656981f
 
 #define DEG_PER_RAD 57.295779513082320876798154814105f
 
@@ -41,11 +41,8 @@ public:
     sensors_event_t accel, gyro, temp;
 
     this->LSM6DS.getEvent(&accel, &gyro, &temp);
-    Serial.println(gyro.gyro.x);
-    float AngularRateRadPerMs =
-        (this->getRawGyroRate(gyro) / 1000.f) - GYRO_ZERO_RATE_LEVEL_RAD_PER_MS;
+    float AngularRateRadPerMs = (this->getRawGyroRate(gyro) - GYRO_ZERO_RATE_LEVEL_RAD_PER_S) / 1000.f;
     this->Angle += AngularRateRadPerMs * DtMs;
-    Serial.println(this->Angle);
   }
 
   float getAngle() { return this->Angle; }
@@ -161,7 +158,6 @@ struct Angles {
 
 void setupLinearActuator() {
   LinAct.begin();
-  LinAct.home();
 }
 
 void setupScale() {
@@ -194,11 +190,8 @@ void setup() {
   setupLinearActuator();
   setupScale();
 
-  delay(1000);
-  Serial.print("a");
+  Serial.println("a");
   Serial.flush();
-
-  LinAct.startPid();
 
   LastTimeMs = millis();
 }
@@ -207,6 +200,8 @@ void serveMeasureCommand(char const *Args) {
   float const force = Scale.get_units(); // get force
   float const angle = DEG_PER_RAD * IMU.getAngle();
 
+  Serial.print(micros());
+  Serial.print(",");
   Serial.print(angle); // update based on calibration factor and calcuation
   Serial.print(",");
   Serial.print(force);
