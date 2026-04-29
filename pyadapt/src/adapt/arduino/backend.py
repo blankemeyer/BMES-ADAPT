@@ -15,7 +15,7 @@ from ..command import Command
 from typing import override
 
 
-class Arduino(Backend):
+class ArduinoBackend(Backend):
     def __init__(self):
         self._event_loop = EventLoop()
 

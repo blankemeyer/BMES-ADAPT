@@ -1,9 +1,7 @@
-from .arduino import Arduino
+from .backend import ArduinoBackend
 from .open_port import OpenPortObserver
-from .state import StateKind
 
 __all__ = [
-    "Arduino",
+    "ArduinoBackend",
     "OpenPortObserver",
-    "StateKind",
 ]
