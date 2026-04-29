@@ -2,6 +2,8 @@
 
 #include "config.h"
 
+using namespace adapt;
+
 Hx711Scale::Hx711Scale (int dout_pin, int sck_pin, Hx711Gain gain)
     : dout_pin{ dout_pin }, sck_pin{ sck_pin }, gain{ gain }
 {

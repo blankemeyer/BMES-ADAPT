@@ -1,8 +1,11 @@
 #include "LinearActuator.h"
 
+#include "Hal.h"
 #include "config.h"
 
-#include <Arduino.h>
+using namespace adapt;
+
+LinearActuator::LinearActuator (Hal &hal) : hal{ hal } {}
 
 void
 LinearActuator::begin ()
@@ -13,8 +16,8 @@ LinearActuator::begin ()
 void
 LinearActuator::configure_pins ()
 {
-  pinMode (LIN_ACT_RPWM_PIN, OUTPUT);
-  pinMode (LIN_ACT_LPWM_PIN, OUTPUT);
+  this->hal.configure_pin (LIN_ACT_RPWM_PIN, PinMode::Output);
+  this->hal.configure_pin (LIN_ACT_LPWM_PIN, PinMode::Output);
 }
 
 bool
@@ -27,7 +30,8 @@ void
 LinearActuator::update ()
 {
   if (this->is_moving () && !this->in_pid
-      && (millis () - this->motion_start_time > this->motion_duration_ms))
+      && (this->hal.get_time_ms () - this->motion_start_time
+          > this->motion_duration_ms))
     this->stop ();
 }
 
@@ -39,10 +43,10 @@ LinearActuator::start_pid ()
 }
 
 void
-LinearActuator::move (unsigned int duration_ms, int dir)
+LinearActuator::move (TimeMs duration_ms, int dir)
 {
   this->actuate (dir);
-  this->motion_start_time = millis ();
+  this->motion_start_time = this->hal.get_time_ms ();
   this->motion_duration_ms = duration_ms;
 }
 
@@ -60,15 +64,15 @@ LinearActuator::actuate (int dir)
       this->inactive_pwm_pin = LIN_ACT_LPWM_PIN;
       break;
     }
-  digitalWrite (this->active_pwm_pin, HIGH);
-  digitalWrite (this->inactive_pwm_pin, LOW);
+  this->hal.write_digital (this->active_pwm_pin, DigitalValue::High);
+  this->hal.write_digital (this->inactive_pwm_pin, DigitalValue::Low);
 }
 
 void
 LinearActuator::stop ()
 {
-  digitalWrite (LIN_ACT_RPWM_PIN, LOW);
-  digitalWrite (LIN_ACT_LPWM_PIN, LOW);
+  this->hal.write_digital (LIN_ACT_RPWM_PIN, DigitalValue::Low);
+  this->hal.write_digital (LIN_ACT_LPWM_PIN, DigitalValue::Low);
 
   this->motion_duration_ms = 0;
   this->in_pid = false;
@@ -87,18 +91,19 @@ LinearActuator::set_pid_velocity (float velocity)
   if (!this->in_pid)
     return;
 
-  int vel_quant = static_cast<int> (256.f * velocity);
-  int speed_quant = (vel_quant >= 0) ? vel_quant : -vel_quant;
-  int sat_speed_quant = constrain (speed_quant, 0, 255);
+  auto vel_quant = static_cast<int> (256.f * velocity);
+  auto speed_quant = (vel_quant >= 0) ? vel_quant : -vel_quant;
+  auto pwm_duty
+      = (speed_quant <= 255) ? static_cast<PwmDuty> (speed_quant) : 255;
 
   if (vel_quant >= 0)
     {
-      analogWrite (LIN_ACT_RPWM_PIN, sat_speed_quant);
-      digitalWrite (LIN_ACT_LPWM_PIN, LOW);
+      this->hal.write_pwm (LIN_ACT_RPWM_PIN, pwm_duty);
+      this->hal.write_digital (LIN_ACT_LPWM_PIN, DigitalValue::Low);
     }
   else
     {
-      digitalWrite (LIN_ACT_RPWM_PIN, LOW);
-      analogWrite (LIN_ACT_LPWM_PIN, sat_speed_quant);
+      this->hal.write_digital (LIN_ACT_RPWM_PIN, DigitalValue::Low);
+      this->hal.write_pwm (LIN_ACT_LPWM_PIN, pwm_duty);
     }
 }

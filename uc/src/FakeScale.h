@@ -3,6 +3,9 @@
 
 #include "Scale.h"
 
+namespace adapt
+{
+
 class FakeScale : public Scale
 {
 public:
@@ -28,5 +31,7 @@ public:
     return 0.f;
   }
 };
+
+} // namespace adapt
 
 #endif

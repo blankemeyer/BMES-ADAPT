@@ -5,16 +5,23 @@
 
 #include <Adafruit_LSM6DSOX.h>
 
+namespace adapt
+{
+
 class Lsm6dsoxImu : public Imu
 {
 public:
   bool begin () override;
-  void update (unsigned long dt_ms) override;
+  void update (TimeMs dt_ms) override;
   float get_angle_rad () const override;
 
 private:
+  static float get_raw_gyro_rate (const sensors_event_t &gyro);
+
   float angle_rad{ 0.f };
   Adafruit_LSM6DSOX imu;
 };
+
+} // namespace adapt
 
 #endif

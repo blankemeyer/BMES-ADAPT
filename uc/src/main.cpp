@@ -1,5 +1,7 @@
+#include "ArduinoHal.h"
 #include "FakeImu.h"
 #include "FakeScale.h"
+#include "Hal.h"
 #include "Hx711Scale.h"
 #include "Imu.h"
 #include "LinearActuator.h"
@@ -9,14 +11,16 @@
 
 #include <HX711.h>
 
-#include <Arduino.h>
 #include <string.h>
 
+using namespace adapt;
+
+static ArduinoHal g_hal;
 static Hx711Scale g_scale{ SCALE_DOUT_PIN, SCALE_SCK_PIN };
 static Lsm6dsoxImu g_imu;
-static LinearActuator g_lin_act;
+static LinearActuator g_lin_act{ g_hal };
 
-static unsigned long g_last_time_ms = 0;
+static TimeMs g_last_time_ms = 0;
 static float g_target_force_lb = 0.f;
 
 static void
@@ -62,7 +66,7 @@ setup (void)
   Serial.println ("a");
   Serial.flush ();
 
-  g_last_time_ms = millis ();
+  g_last_time_ms = g_hal.get_time_ms ();
 }
 
 static void
@@ -71,7 +75,7 @@ serve_measure_command (const char *args)
   float force = g_scale.get_force_n ();
   float angle_deg = DEG_PER_RAD * g_imu.get_angle_rad ();
 
-  Serial.print (micros ());
+  Serial.print (g_hal.get_time_us ());
   Serial.print (",");
   Serial.print (angle_deg);
   Serial.print (",");
@@ -92,8 +96,8 @@ serve_set_force_command (const char *args)
 static void
 serve_motion_command (const char *args, int dir)
 {
-  unsigned int duration_ms;
-  if (sscanf (args, "%u", &duration_ms) != 1)
+  TimeMs duration_ms;
+  if (sscanf (args, "%" ADAPT_TIME_MS_CONV, &duration_ms) != 1)
     return;
 
   duration_ms = constrain (duration_ms, LIN_ACT_MIN_MOVE_DURATION_MS,
@@ -176,7 +180,7 @@ serve_incoming_command ()
 }
 
 static float
-pid (float measured_force, unsigned long dt_ms)
+pid (float measured_force, TimeMs dt_ms)
 {
   static float previous_error = 0.f;
   static float integral = 0.f;
@@ -199,8 +203,8 @@ pid (float measured_force, unsigned long dt_ms)
 void
 loop (void)
 {
-  unsigned long time_ms = millis ();
-  unsigned long dt_ms = time_ms - g_last_time_ms;
+  TimeMs time_ms = g_hal.get_time_ms ();
+  TimeMs dt_ms = time_ms - g_last_time_ms;
   g_last_time_ms = time_ms;
 
   g_imu.update (dt_ms);

@@ -3,6 +3,9 @@
 
 #include "Imu.h"
 
+namespace adapt
+{
+
 class FakeImu : public Imu
 {
 public:
@@ -13,7 +16,7 @@ public:
   }
 
   void
-  update (unsigned long dt_ms) override
+  update (TimeMs dt_ms) override
   {
   }
 
@@ -23,5 +26,7 @@ public:
     return 0.f;
   }
 };
+
+} // namespace adapt
 
 #endif

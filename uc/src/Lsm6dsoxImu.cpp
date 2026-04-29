@@ -4,8 +4,10 @@
 
 #define GYRO_ZERO_RATE_LEVEL_RAD_PER_S -0.009843656981f
 
-static float
-get_raw_gyro_rate (const sensors_event_t &gyro)
+using namespace adapt;
+
+float
+Lsm6dsoxImu::get_raw_gyro_rate (const sensors_event_t &gyro)
 {
   return gyro.gyro.x;
 }
@@ -22,7 +24,7 @@ Lsm6dsoxImu::begin ()
 }
 
 void
-Lsm6dsoxImu::update (unsigned long dt_ms)
+Lsm6dsoxImu::update (TimeMs dt_ms)
 {
   sensors_event_t accel, gyro, temp;
 

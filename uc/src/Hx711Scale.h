@@ -5,6 +5,9 @@
 
 #include <HX711.h>
 
+namespace adapt
+{
+
 enum class Hx711Gain : unsigned char
 {
   ThirtyTwo = 32,
@@ -30,5 +33,7 @@ private:
   Hx711Gain gain;
   float force_n{ 0.f };
 };
+
+} // namespace adapt
 
 #endif
