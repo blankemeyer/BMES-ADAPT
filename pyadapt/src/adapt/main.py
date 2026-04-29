@@ -1,7 +1,7 @@
 from .arduino import ArduinoBackend
 from . import cli
 from .log_backend import LogBackend
-from .ui import Ui
+from .ui import UiFrontend
 
 import logging
 
@@ -25,4 +25,5 @@ def main():
 
     with ArduinoBackend() as backend:
         backend = LogBackend(backend)
-        Ui(backend).run()
+        frontend = UiFrontend(backend)
+        frontend.run()

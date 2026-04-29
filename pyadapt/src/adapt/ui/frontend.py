@@ -6,6 +6,8 @@ from ..data import DataProcessor, FieldKind
 from .directory_entry import DirectoryEntry
 from .event import UiEvent
 from ..export import ExportManager
+from ..frontend import Frontend
+from ..log_backend_observer import LogBackendObserver
 from .notes import Notes
 from .plot import Plot
 from ..session import Session
@@ -95,7 +97,7 @@ class MaterialListbox(Widget):
         self._listbox.grid(**kwargs)
 
 
-class Ui:
+class UiFrontend(Frontend):
     def __init__(self, backend: Backend):
         self._backend = backend
         self._observer_life = ObserverLife()
@@ -431,6 +433,7 @@ class Ui:
 
     def run(self):
         backend_observer = UiBackendObserver(self._root, self._data_proc)
+        backend_observer = LogBackendObserver(backend_observer)
         self._backend.add_observer(backend_observer, self._observer_life)
         self._root.mainloop()
 

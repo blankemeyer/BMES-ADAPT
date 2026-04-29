@@ -1,6 +1,6 @@
-from .frontend import Ui
+from .frontend import UiFrontend
 
 
 __all__ = [
-    "Ui",
+    "UiFrontend",
 ]
