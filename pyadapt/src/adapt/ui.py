@@ -3,6 +3,7 @@ from .command import ExtendCommand, RetractCommand, SetForceCommand, StopCommand
 from .data import DataProcessor, FieldKind, Measurement
 from .export import ExportManager
 from .frontend import Frontend
+from .log_backend_observer import LogBackendObserver
 from .session import Session
 from .state import StateKind
 from . import util
@@ -680,6 +681,7 @@ class UiFrontend(Frontend):
 
     def run(self):
         backend_observer = UiBackendObserver(self._root, self._data_proc)
+        backend_observer = LogBackendObserver(backend_observer)
         self._backend.add_observer(backend_observer, self._observer_life)
         self._root.mainloop()
 
