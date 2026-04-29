@@ -39,5 +39,3 @@ class DirectoryEntry(Widget):
     @override
     def grid(self, **kwargs):
         self._entry.grid(**kwargs)
-
-

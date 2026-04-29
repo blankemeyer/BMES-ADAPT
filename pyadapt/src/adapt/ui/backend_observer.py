@@ -33,5 +33,3 @@ class UiBackendObserver(BackendObserver):
         else:
             # TODO
             pass
-
-

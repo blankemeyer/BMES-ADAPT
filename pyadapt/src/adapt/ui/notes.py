@@ -13,9 +13,9 @@ class Notes(Widget):
         return self._text.get("1.0", tk.END).rstrip("\n")
 
     def set_notes(self, text: str):
-            """Replace the contents of the notes field."""
-            self._text.delete("1.0", tk.END)
-            self._text.insert(tk.END, text)
+        """Replace the contents of the notes field."""
+        self._text.delete("1.0", tk.END)
+        self._text.insert(tk.END, text)
 
     @override
     def pack(self, **kwargs):
@@ -24,5 +24,3 @@ class Notes(Widget):
     @override
     def grid(self, **kwargs):
         self._text.grid(**kwargs)
-
-
