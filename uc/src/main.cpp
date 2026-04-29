@@ -7,6 +7,8 @@
 #include "LinearActuator.h"
 #include "Lsm6dsoxImu.h"
 #include "Scale.h"
+#include "SerialTextSink.h"
+#include "TextPrinter.h"
 #include "config.h"
 
 #include <HX711.h>
@@ -16,6 +18,8 @@
 using namespace adapt;
 
 static ArduinoHal g_hal;
+static SerialTextSink g_serial_text_sink{ g_hal };
+static TextPrinter g_serial_printer{ g_serial_text_sink };
 static Hx711Scale g_scale{ SCALE_DOUT_PIN, SCALE_SCK_PIN };
 static Lsm6dsoxImu g_imu;
 static LinearActuator g_lin_act{ g_hal };
@@ -26,7 +30,7 @@ static float g_target_force_lb = 0.f;
 static void
 setup_serial ()
 {
-  Serial.begin (SERIAL_BAUD);
+  g_hal.configure_serial (SERIAL_BAUD);
   Serial.setTimeout (SERIAL_TIMEOUT_MS);
 }
 
@@ -49,7 +53,7 @@ setup_imu ()
 {
   if (!g_imu.begin ())
     {
-      Serial.println ("IMU fail");
+      g_serial_printer.println ("IMU fail");
       while (1)
         ;
     }
@@ -63,7 +67,7 @@ setup (void)
   setup_linear_actuator ();
   setup_scale ();
 
-  Serial.println ("a");
+  g_serial_printer.println ('a');
   Serial.flush ();
 
   g_last_time_ms = g_hal.get_time_ms ();
@@ -75,12 +79,14 @@ serve_measure_command (const char *args)
   float force = g_scale.get_force_n ();
   float angle_deg = DEG_PER_RAD * g_imu.get_angle_rad ();
 
+  TextPrinter printer {g_serial_text_sink};
+
   Serial.print (g_hal.get_time_us ());
-  Serial.print (",");
+  g_serial_printer.print (',');
   Serial.print (angle_deg);
-  Serial.print (",");
+  g_serial_printer.print (',');
   Serial.print (force);
-  Serial.println ();
+  g_serial_printer.println ();
 }
 
 static void

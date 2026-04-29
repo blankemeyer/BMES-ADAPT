@@ -98,12 +98,12 @@ LinearActuator::set_pid_velocity (float velocity)
 
   if (vel_quant >= 0)
     {
-      this->hal.write_pwm (LIN_ACT_RPWM_PIN, pwm_duty);
+      this->hal.pulse (LIN_ACT_RPWM_PIN, pwm_duty);
       this->hal.write_digital (LIN_ACT_LPWM_PIN, DigitalValue::Low);
     }
   else
     {
       this->hal.write_digital (LIN_ACT_RPWM_PIN, DigitalValue::Low);
-      this->hal.write_pwm (LIN_ACT_LPWM_PIN, pwm_duty);
+      this->hal.pulse (LIN_ACT_LPWM_PIN, pwm_duty);
     }
 }
