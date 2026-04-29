@@ -201,9 +201,9 @@ class MaterialListbox(Widget):
 
     def _refresh(self):
         self._listbox.delete(0, tk.END)
-        max_width = max((len(mat) for mat in YOUNGS_MODULUS_MAP.keys()), default=20)
+        max_width = max((len(mat) for mat in YOUNGS_MODULUS_MAP), default=20)
         self._listbox.config(width=max(max_width + 2, 20))
-        for mat in YOUNGS_MODULUS_MAP.keys():
+        for mat in YOUNGS_MODULUS_MAP:
             self._listbox.insert(tk.END, mat)
 
     def get(self) -> str:
