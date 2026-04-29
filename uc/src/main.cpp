@@ -1,7 +1,10 @@
 #include "FakeImu.h"
+#include "FakeScale.h"
+#include "Hx711Scale.h"
 #include "Imu.h"
 #include "LinearActuator.h"
 #include "Lsm6dsoxImu.h"
+#include "Scale.h"
 #include "config.h"
 
 #include <HX711.h>
@@ -9,7 +12,7 @@
 #include <Arduino.h>
 #include <string.h>
 
-static HX711 g_scale;
+static Hx711Scale g_scale{ SCALE_DOUT_PIN, SCALE_SCK_PIN };
 static Lsm6dsoxImu g_imu;
 static LinearActuator g_lin_act;
 
@@ -32,13 +35,9 @@ setup_linear_actuator ()
 static void
 setup_scale ()
 {
-  g_scale.begin (SCALE_DOUT_PIN, SCALE_SCK_PIN);
-  g_scale.set_scale ();
-  // Zero the scale.
+  g_scale.begin ();
+  // TODO: don't do this here
   g_scale.tare ();
-  // Get a baseline reading.
-  g_scale.read_average ();
-  g_scale.set_scale (SCALE_CALIBRATION_FACTOR);
 }
 
 static void
@@ -69,7 +68,7 @@ setup (void)
 static void
 serve_measure_command (const char *args)
 {
-  float force = g_scale.get_units ();
+  float force = g_scale.get_force_n ();
   float angle_deg = DEG_PER_RAD * g_imu.get_angle_rad ();
 
   Serial.print (micros ());
@@ -207,7 +206,7 @@ loop (void)
   g_imu.update (dt_ms);
   g_lin_act.update ();
 
-  float force = g_scale.get_units ();
+  float force = g_scale.get_force_n ();
   float pid_out = pid (force, dt_ms);
   g_lin_act.set_pid_velocity (pid_out);
 
