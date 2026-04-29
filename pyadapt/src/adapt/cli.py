@@ -3,7 +3,6 @@ from argparse import ArgumentParser
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
-from typing import Optional
 
 
 class FrontendKind(Enum):
@@ -22,7 +21,7 @@ class Args:
     """
 
     log_level: int
-    log_filepath: Optional[Path]
+    log_filepath: Path | None
     frontend_kind: FrontendKind
 
 

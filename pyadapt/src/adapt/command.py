@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from enum import Enum
-from typing import Optional, override
+from typing import override
 
 
 class Opcode(Enum):
@@ -267,7 +267,7 @@ class MotionCommandParser(CommandParser):
     A parser for actuator motion commands.
     """
 
-    def __init__(self, make_cmd: Callable[[Optional[int]], MotionCommand]):
+    def __init__(self, make_cmd: Callable[[int | None], MotionCommand]):
         self._make_cmd = make_cmd
 
     @override
