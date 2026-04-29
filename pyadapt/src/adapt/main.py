@@ -22,5 +22,5 @@ def main():
     args = cli.parse_args()
     configure_logging(args)
 
-    with Arduino() as arduino:
-        Ui(arduino).run()
+    with Arduino() as backend:
+        Ui(backend).run()

@@ -8,12 +8,14 @@ from .event_loop import (
     QuitEvent,
     SendCommandEvent,
 )
-from .observer import ArduinoObserver, ObserverLife
 
+from ..backend import Backend, BackendObserver, ObserverLife
 from ..command import Command
 
+from typing import override
 
-class Arduino:
+
+class Arduino(Backend):
     def __init__(self):
         self._event_loop = EventLoop()
 
@@ -31,24 +33,26 @@ class Arduino:
         self._event_loop.sink.publish(QuitEvent())
         self._event_loop.join()
 
-    def add_observer(self, obs: ArduinoObserver, life: ObserverLife):
+    @override
+    def add_observer(self, obs: BackendObserver, life: ObserverLife):
         self._event_loop.sink.publish(AddObserverEvent(obs, life))
 
+    @override
     def open_port(self, port_name: str):
-        """
-        Args:
-            port_name: The name of the port to open.
-        """
         self._event_loop.sink.publish(OpenPortEvent(port_name))
 
+    @override
     def close_port(self):
         self._event_loop.sink.publish(ClosePortEvent())
 
+    @override
     def send_command(self, cmd: Command):
         self._event_loop.sink.publish(SendCommandEvent(cmd))
 
+    @override
     def enable_continuous_measurement(self):
         self._event_loop.sink.publish(EnableContinuousMeasurementEvent())
 
+    @override
     def disable_continuous_measurement(self):
         self._event_loop.sink.publish(DisableContinuousMeasurementEvent())
