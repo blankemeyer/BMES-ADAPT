@@ -1,16 +1,16 @@
-from .backend import Backend, BackendObserver, ObserverLife
-from .command import ExtendCommand, RetractCommand, SetForceCommand, StopCommand
-from .data import DataProcessor, FieldKind, Measurement
-from .export import ExportManager
-from .session import Session
-from .state import StateKind
-from . import util
+from ..backend import Backend, ObserverLife
+from .backend_observer import UiBackendObserver
+from ..command import ExtendCommand, RetractCommand, SetForceCommand, StopCommand
+from .connect_dialog import ConnectDialog
+from ..data import DataProcessor, FieldKind
+from .directory_entry import DirectoryEntry
+from .event import UiEvent
+from ..export import ExportManager
+from .notes import Notes
+from .plot import Plot
+from ..session import Session
+from .widget import Widget
 
-from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
-import matplotlib.pyplot as plt
-
-from abc import ABC, abstractmethod
-from enum import StrEnum
 import threading
 import tkinter as tk
 from tkinter import Tk, ttk, filedialog, simpledialog, messagebox
@@ -19,9 +19,6 @@ from typing import override
 
 DEFAULT_LEVER_ARM_M = 0.3683
 DEFAULT_FORCE_AREA_M2 = 0.00003848451
-
-FIGURE_WIDTH = 5
-FIGURE_HEIGHT = 3
 
 DEFAULT_DURATION_MS = 150
 MIN_DURATION_MS = 1
@@ -37,135 +34,9 @@ MIN_YOUNGS_MODULUS = 0.1
 MAX_YOUNGS_MODULUS = 1000
 YOUNGS_MODULUS_INCREMENT = 0.1
 
-PLACEHOLDER_DIRECTORY_TEXT = "Enter directory path"
-
 YOUNGS_MODULUS_MAP = {
     "Carbon fiber reinforced plastic": 150,  # TODO
 }
-
-
-class UiEvent(StrEnum):
-    """
-    A kind of custom virtual Tk event used by the UI.
-
-    Attributes:
-        NEW_DATA: Indicates that new data has been received from the Arduino,
-                    and that the plots should be updated.
-        CONNECTION_MADE: Indicates that a connection was made with the Arduino.
-        CONNECTION_LOST: Indicates that the connection with the Arduino was
-                           broken.
-        READY_STATE: Indicates that the Arduino is in the 'ready' state.
-    """
-
-    NEW_DATA = "<<NewData>>"
-    CONNECTION_MADE = "<<ConnectionMade>>"
-    CONNECTION_LOST = "<<ConnectionLost>>"
-    READY_STATE = "<<ReadyState>>"
-
-
-class Widget(ABC):
-    @abstractmethod
-    def pack(self, **kwargs):
-        pass
-
-    @abstractmethod
-    def grid(self, **kwargs):
-        pass
-
-
-class Plot(Widget):
-    """
-    A scatter plot widget.
-    """
-
-    def __init__(self, master, x_label: str, y_label: str):
-        """
-        Args:
-            master: The master Tk widget.
-            x_label: The X axis label.
-            y_label: The Y axis label.
-        """
-        figure_size = (FIGURE_WIDTH, FIGURE_HEIGHT)
-        self._fig, self._ax = plt.subplots(figsize=figure_size)
-        self._canvas = FigureCanvasTkAgg(self._fig, master=master)
-        self._x_label = x_label
-        self._y_label = y_label
-        # The labels should be shown even if no data has been plotted yet.
-        self._set_labels()
-
-    def update(self, x_data: list, y_data: list):
-        """
-        Sets the data for the plot.
-
-        'x_data' and 'y_data' must be of the same length. If they are empty, the
-        plot is simply cleared.
-
-        Args:
-            x_data: The list of X values.
-            y_data: The list of Y values.
-        """
-        self._ax.clear()
-        self._set_labels()
-        if len(x_data) > 0:
-            self._ax.plot(x_data, y_data, marker='.')
-            self._ax.set_xlim(min(x_data) - 2, max(x_data) + 2)
-            self._ax.set_ylim(min(y_data) - 0.2, max(y_data) + 0.2)
-
-        self._canvas.draw()
-
-    def _set_labels(self):
-        self._ax.set_xlabel(self._x_label)
-        self._ax.set_ylabel(self._y_label)
-
-    def clear(self):
-        """
-        Clears the plot.
-
-        This is equivalent to updating the plot without any data.
-        """
-        self.update([], [])
-
-    @override
-    def pack(self, *args, **kwargs):
-        self._canvas.get_tk_widget().pack(*args, **kwargs)
-
-    @override
-    def grid(self, *args, **kwargs):
-        self._canvas.get_tk_widget().grid(*args, **kwargs)
-
-
-class DirectoryEntry(Widget):
-    def __init__(self, master):
-        self._var = tk.StringVar()
-        self._var.set(PLACEHOLDER_DIRECTORY_TEXT)
-        self._entry = ttk.Entry(master, textvariable=self._var)
-        self._entry.config(foreground="grey")
-        self._entry.bind("<FocusIn>", self._on_focus_in)
-        self._entry.bind("<FocusOut>", self._on_focus_out)
-
-    def _on_focus_in(self, event):
-        if self._var.get() == PLACEHOLDER_DIRECTORY_TEXT:
-            self._var.set("")
-            self._entry.config(foreground="black")
-
-    def _on_focus_out(self, event):
-        if not self._var.get():
-            self._var.set(PLACEHOLDER_DIRECTORY_TEXT)
-            self._entry.config(foreground="grey")
-
-    def set(self, text: str):
-        self._var.set(text)
-
-    def get(self) -> str:
-        return self._var.get()
-
-    @override
-    def pack(self, **kwargs):
-        self._entry.pack(**kwargs)
-
-    @override
-    def grid(self, **kwargs):
-        self._entry.grid(**kwargs)
 
 
 class YoungsModulusSpinbox(Widget):
@@ -222,125 +93,6 @@ class MaterialListbox(Widget):
     @override
     def grid(self, **kwargs):
         self._listbox.grid(**kwargs)
-
-
-class ConnectDialog:
-    def __init__(self, master, backend: Backend):
-        self._backend = backend
-        self._win = tk.Toplevel(master)
-        self._init_win(master)
-        self._layout_win()
-
-    def _init_win(self, master):
-        self._win.title("Select Device")
-        self._win.transient(master)
-        self._win.protocol("WM_DELETE_WINDOW", self.close)
-
-        self._port_tree = ttk.Treeview(
-            self._win, selectmode=tk.BROWSE, columns=["vid", "pid", "sn", "mfr", "prod"]
-        )
-        self._connect_btn = ttk.Button(self._win, text="Connect", command=self._connect)
-
-        self._init_port_tree()
-        self._init_connect_button()
-
-    def _init_port_tree(self):
-        self._port_tree.heading("#0", text="Device")
-        self._port_tree.heading("vid", text="VID")
-        self._port_tree.heading("pid", text="PID")
-        self._port_tree.heading("sn", text="Serial Number")
-        self._port_tree.heading("mfr", text="Manufacturer")
-        self._port_tree.heading("prod", text="Product")
-
-        for port in sorted(util.get_serial_ports()):
-            values = [
-                "" if port.vid is None else hex(port.vid),
-                "" if port.pid is None else hex(port.pid),
-                port.serial_number or "",
-                port.manufacturer or "",
-                port.product or "",
-            ]
-            self._port_tree.insert("", tk.END, text=port.device, values=values)
-
-        self._port_tree.bind("<<TreeviewSelect>>", lambda ev: self._on_selection())
-
-    def _init_connect_button(self):
-        self._connect_btn.state([tk.DISABLED])
-
-    def _layout_win(self):
-        self._port_tree.pack(side=tk.TOP)
-        self._connect_btn.pack(side=tk.TOP)
-
-    def _on_selection(self):
-        # TODO: why doesn't tk.NORMAL work
-        self._connect_btn.state(["!disabled"])
-
-    def _connect(self):
-        (item,) = self._port_tree.selection()
-        port = self._port_tree.item(item, option="text")
-        self._backend.open_port(port)
-        self.close()
-
-    def close(self):
-        self._win.grab_release()
-        self._win.destroy()
-
-    def run(self):
-        # Wait until window appears so we can grab
-        self._win.wait_visibility()
-        self._win.grab_set()
-        self._win.focus()
-        # Block
-        self._win.wait_window()
-
-class Notes(Widget):
-    def __init__(self, master):
-        self._text = tk.Text(master)
-
-    def get_notes(self) -> str:
-        """Return the text currently entered in the notes field."""
-        return self._text.get("1.0", tk.END).rstrip("\n")
-
-    def set_notes(self, text: str):
-            """Replace the contents of the notes field."""
-            self._text.delete("1.0", tk.END)
-            self._text.insert(tk.END, text)
-
-    @override
-    def pack(self, **kwargs):
-        self._text.pack(**kwargs)
-
-    @override
-    def grid(self, **kwargs):
-        self._text.grid(**kwargs)
-
-
-class UiBackendObserver(BackendObserver):
-    def __init__(self, root: Tk, data_proc: DataProcessor):
-        self._root = root
-        self._data_proc = data_proc
-
-    @override
-    def notify_connection_made(self):
-        self._root.event_generate(UiEvent.CONNECTION_MADE)
-
-    @override
-    def notify_connection_lost(self):
-        self._root.event_generate(UiEvent.CONNECTION_LOST)
-
-    @override
-    def notify_measurement(self, measure: Measurement):
-        # DataProcessor is thread-safe, so this is OK
-        self._data_proc.feed(measure)
-        self._root.event_generate(UiEvent.NEW_DATA)
-
-    @override
-    def notify_state(self, kind: StateKind):
-        if kind == StateKind.READY:
-            self._root.event_generate(UiEvent.READY_STATE)
-        else:
-            # TODO
-            pass
 
 
 class Ui:
