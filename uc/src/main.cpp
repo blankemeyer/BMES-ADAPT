@@ -1,5 +1,7 @@
+#include "FakeImu.h"
 #include "Imu.h"
 #include "LinearActuator.h"
+#include "Lsm6dsoxImu.h"
 #include "config.h"
 
 #include <HX711.h>
@@ -8,7 +10,7 @@
 #include <string.h>
 
 static HX711 g_scale;
-static Imu g_imu;
+static Lsm6dsoxImu g_imu;
 static LinearActuator g_lin_act;
 
 static unsigned long g_last_time_ms = 0;
