@@ -2,6 +2,7 @@ from .backend import Backend, BackendObserver, ObserverLife
 from .command import ExtendCommand, RetractCommand, SetForceCommand, StopCommand
 from .data import DataProcessor, FieldKind, Measurement
 from .export import ExportManager
+from .frontend import Frontend
 from .session import Session
 from .state import StateKind
 from . import util
@@ -343,7 +344,7 @@ class UiBackendObserver(BackendObserver):
             pass
 
 
-class Ui:
+class UiFrontend(Frontend):
     def __init__(self, backend: Backend):
         self._backend = backend
         self._observer_life = ObserverLife()
