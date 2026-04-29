@@ -1,19 +1,17 @@
-from .observer import ArduinoObserver, ObserverLife
-from .open_port import NoConnectionError, OpenPort, OpenPortObserver
-from .serial import connect, ConnectionObserver
-from .state import StateKind
-
-from ..command import Command
-from ..data import Measurement
-
+import logging
+import threading
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 from enum import Enum
-import logging
-import threading
 from threading import Thread
 from typing import override
 
+from ..command import Command
+from ..data import Measurement
+from .observer import ArduinoObserver, ObserverLife
+from .open_port import NoConnectionError, OpenPort, OpenPortObserver
+from .serial import ConnectionObserver, connect
+from .state import StateKind
 
 LOGGER = logging.getLogger(__name__)
 

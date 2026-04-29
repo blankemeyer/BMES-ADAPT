@@ -1,11 +1,10 @@
-from .serial import Writer
-from .state import SetupState, State, StateContext, StateKind
+from abc import ABC, abstractmethod
+from typing import override
 
 from ..command import Command
 from ..data import Measurement
-
-from abc import ABC, abstractmethod
-from typing import override
+from .serial import Writer
+from .state import SetupState, State, StateContext, StateKind
 
 
 class OpenPortObserver(ABC):

@@ -1,7 +1,7 @@
+import logging
 from argparse import ArgumentParser
 from dataclasses import dataclass
 from enum import Enum
-import logging
 from pathlib import Path
 from typing import Optional
 

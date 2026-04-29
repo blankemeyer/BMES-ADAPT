@@ -1,20 +1,18 @@
+import tkinter as tk
+from abc import ABC, abstractmethod
+from enum import StrEnum
+from tkinter import Tk, filedialog, messagebox, ttk
+from typing import override
+
+import matplotlib.pyplot as plt
+from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+
+from . import arduino, util
 from .arduino import Arduino, ArduinoObserver, ObserverLife
 from .command import ExtendCommand, RetractCommand, SetForceCommand, StopCommand
 from .data import DataProcessor, FieldKind, Measurement
 from .export import ExportManager
 from .session import Session
-from . import arduino, util
-
-from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
-import matplotlib.pyplot as plt
-
-from abc import ABC, abstractmethod
-from enum import StrEnum
-import threading
-import tkinter as tk
-from tkinter import Tk, ttk, filedialog, simpledialog, messagebox
-from typing import override
-
 
 DEFAULT_LEVER_ARM_M = 0.3683
 DEFAULT_FORCE_AREA_M2 = 0.00003848451

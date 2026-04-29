@@ -1,3 +1,4 @@
+from ..command import Command
 from .event_loop import (
     AddObserverEvent,
     ClosePortEvent,
@@ -9,8 +10,6 @@ from .event_loop import (
     SendCommandEvent,
 )
 from .observer import ArduinoObserver, ObserverLife
-
-from ..command import Command
 
 
 class Arduino:

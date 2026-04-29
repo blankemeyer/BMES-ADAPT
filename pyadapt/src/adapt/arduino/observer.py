@@ -1,8 +1,8 @@
-from .open_port import OpenPortObserver
-
+import threading
 from abc import abstractmethod
 from collections.abc import Callable
-import threading
+
+from .open_port import OpenPortObserver
 
 
 class ObserverLife:

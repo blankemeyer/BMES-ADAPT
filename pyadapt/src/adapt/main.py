@@ -1,8 +1,8 @@
-from .arduino import Arduino
-from . import cli
-from .ui import Ui
-
 import logging
+
+from . import cli
+from .arduino import Arduino
+from .ui import Ui
 
 
 def configure_logging(args: cli.Args):
