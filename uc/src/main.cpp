@@ -77,13 +77,11 @@ static void
 serve_measure_command (const char *args)
 {
   float force = g_scale.get_force_n ();
-  float angle_deg = DEG_PER_RAD * g_imu.get_angle_rad ();
-
-  TextPrinter printer {g_serial_text_sink};
+  float angle_rad = g_imu.get_angle_rad ();
 
   Serial.print (g_hal.get_time_us ());
   g_serial_printer.print (',');
-  Serial.print (angle_deg);
+  Serial.print (angle_rad);
   g_serial_printer.print (',');
   Serial.print (force);
   g_serial_printer.println ();
