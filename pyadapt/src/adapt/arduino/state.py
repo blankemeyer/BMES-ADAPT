@@ -1,9 +1,9 @@
-from ..command import Command, MeasureCommand, Opcode
-from ..data import Measurement
-
 from abc import ABC, abstractmethod
 from enum import Enum
 from typing import override
+
+from ..command import Command, MeasureCommand, Opcode
+from ..data import Measurement
 
 
 def parse_measurement(line: str) -> Measurement:

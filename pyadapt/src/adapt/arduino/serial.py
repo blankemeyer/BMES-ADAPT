@@ -1,9 +1,8 @@
-from serial import Serial, SerialException
-import serial.threaded
-
 from abc import ABC, abstractmethod
 from typing import override
 
+import serial.threaded
+from serial import Serial, SerialException
 
 SERIAL_BAUD = 9600
 

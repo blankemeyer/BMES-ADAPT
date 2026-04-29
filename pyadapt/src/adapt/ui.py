@@ -1,20 +1,18 @@
+import tkinter as tk
+from abc import ABC, abstractmethod
+from enum import StrEnum
+from tkinter import Tk, filedialog, messagebox, ttk
+from typing import override
+
+import matplotlib.pyplot as plt
+from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+
+from . import arduino, util
 from .arduino import Arduino, ArduinoObserver, ObserverLife
 from .command import ExtendCommand, RetractCommand, SetForceCommand, StopCommand
 from .data import DataProcessor, FieldKind, Measurement
 from .export import ExportManager
 from .session import Session
-from . import arduino, util
-
-from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
-import matplotlib.pyplot as plt
-
-from abc import ABC, abstractmethod
-from enum import StrEnum
-import threading
-import tkinter as tk
-from tkinter import Tk, ttk, filedialog, simpledialog, messagebox
-from typing import override
-
 
 DEFAULT_LEVER_ARM_M = 0.3683
 DEFAULT_FORCE_AREA_M2 = 0.00003848451
@@ -106,7 +104,7 @@ class Plot(Widget):
         self._ax.clear()
         self._set_labels()
         if len(x_data) > 0:
-            self._ax.plot(x_data, y_data, marker='.')
+            self._ax.plot(x_data, y_data, marker=".")
             self._ax.set_xlim(min(x_data) - 2, max(x_data) + 2)
             self._ax.set_ylim(min(y_data) - 0.2, max(y_data) + 0.2)
 
@@ -203,9 +201,9 @@ class MaterialListbox(Widget):
 
     def _refresh(self):
         self._listbox.delete(0, tk.END)
-        max_width = max((len(mat) for mat in YOUNGS_MODULUS_MAP.keys()), default=20)
+        max_width = max((len(mat) for mat in YOUNGS_MODULUS_MAP), default=20)
         self._listbox.config(width=max(max_width + 2, 20))
-        for mat in YOUNGS_MODULUS_MAP.keys():
+        for mat in YOUNGS_MODULUS_MAP:
             self._listbox.insert(tk.END, mat)
 
     def get(self) -> str:
@@ -293,6 +291,7 @@ class ConnectDialog:
         # Block
         self._win.wait_window()
 
+
 class Notes(Widget):
     def __init__(self, master):
         self._text = tk.Text(master)
@@ -302,9 +301,9 @@ class Notes(Widget):
         return self._text.get("1.0", tk.END).rstrip("\n")
 
     def set_notes(self, text: str):
-            """Replace the contents of the notes field."""
-            self._text.delete("1.0", tk.END)
-            self._text.insert(tk.END, text)
+        """Replace the contents of the notes field."""
+        self._text.delete("1.0", tk.END)
+        self._text.insert(tk.END, text)
 
     @override
     def pack(self, **kwargs):
@@ -390,8 +389,12 @@ class Ui:
 
     def _register_event_handlers(self):
         self._root.bind(UiEvent.NEW_DATA, lambda _ev: self._handle_new_data())
-        self._root.bind(UiEvent.CONNECTION_MADE, lambda _ev: self._handle_connection_made())
-        self._root.bind(UiEvent.CONNECTION_LOST, lambda _ev: self._handle_connection_lost())
+        self._root.bind(
+            UiEvent.CONNECTION_MADE, lambda _ev: self._handle_connection_made()
+        )
+        self._root.bind(
+            UiEvent.CONNECTION_LOST, lambda _ev: self._handle_connection_lost()
+        )
         self._root.bind(UiEvent.READY_STATE, lambda _ev: self._handle_ready_state())
 
     def _init_root(self):
@@ -440,8 +443,12 @@ class Ui:
         self._init_right_frame()
 
     def _init_data_frame(self):
-        self._time_angle_plot = Plot(self._data_frame, x_label="Time", y_label="Angle (deg)")
-        self._time_force_plot = Plot(self._data_frame, x_label="Time", y_label="Force (lb)")
+        self._time_angle_plot = Plot(
+            self._data_frame, x_label="Time", y_label="Angle (deg)"
+        )
+        self._time_force_plot = Plot(
+            self._data_frame, x_label="Time", y_label="Force (lb)"
+        )
         self._ss_plot = Plot(self._data_frame, x_label="Strain", y_label="Stress (Pa)")
         self._data_ctl_frame = ttk.Frame(self._data_frame)
 
@@ -555,7 +562,6 @@ class Ui:
             self._new_mat_frame, text="Add Material", command=self._add_material
         )
 
-
     def _init_term_frame(self):
         self._cmd_entry = ttk.Entry(self._term_frame)
         self._send_btn = ttk.Button(self._term_frame, text="Send")
@@ -598,32 +604,36 @@ class Ui:
 
     def _layout_right_frame(self):
         self._youngs_frame.pack(side=tk.TOP, fill=tk.X, expand=True)
-        #self._actuator_frame.pack(side=tk.TOP, fill=tk.X, expand=True)
-        #self._notes_frame.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
-        #self._youngs_frame.pack(side=tk.TOP, padx=5, pady=2)
+        # self._actuator_frame.pack(side=tk.TOP, fill=tk.X, expand=True)
+        # self._notes_frame.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
+        # self._youngs_frame.pack(side=tk.TOP, padx=5, pady=2)
         self._actuator_frame.pack(side=tk.TOP, padx=5, pady=2)
         self._notes_frame.pack(side=tk.TOP, padx=5, pady=2)
-        
+
         self._layout_actuator_frame()
         self._layout_youngs_frame()
         self._layout_notes_frame()
 
     def _layout_notes_frame(self):
-        
+
         self._notes_frame.pack(side=tk.BOTTOM, fill=tk.X)
-        
+
         self._notes.pack(fill=tk.BOTH, expand=True)
 
     def _layout_actuator_frame(self):
         self._pid_frame.pack(side=tk.TOP, fill=tk.X, padx=5, pady=2)
         self._manual_frame.pack(side=tk.TOP, fill=tk.X, padx=5, pady=2)
         self._arrow_frame.pack(side=tk.TOP, fill=tk.X, padx=5, pady=2)
-        
+
         # Pack stop and fully retract buttons side by side
         button_frame = ttk.Frame(self._actuator_frame)
         button_frame.pack(side=tk.TOP, fill=tk.X, padx=5, pady=(10, 5))
-        self._stop_actuator_btn.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=2, ipady=10)
-        self._fully_retract_btn.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=2, ipady=10)
+        self._stop_actuator_btn.pack(
+            side=tk.LEFT, fill=tk.X, expand=True, padx=2, ipady=10
+        )
+        self._fully_retract_btn.pack(
+            side=tk.LEFT, fill=tk.X, expand=True, padx=2, ipady=10
+        )
 
         self._use_arrow_check.pack(side=tk.LEFT, padx=5, pady=(5, 5))
         self._layout_pid_frame()
@@ -659,12 +669,16 @@ class Ui:
         self._apply_mat_btn.grid(row=1, column=1, sticky="ew")
 
         # add new material inputs below existing controls
-        self._new_mat_frame.grid(row=2, column=0, columnspan=2, pady=(10,0), sticky="ew")
+        self._new_mat_frame.grid(
+            row=2, column=0, columnspan=2, pady=(10, 0), sticky="ew"
+        )
         ttk.Label(self._new_mat_frame, text="Name:").grid(row=0, column=0)
         self._new_mat_name_entry.grid(row=0, column=1, sticky="ew")
-        ttk.Label(self._new_mat_frame, text="Young's modulus (GPa):").grid(row=1, column=0)
-        self._new_mat_value_entry.grid(row=1, column=1, sticky="ew") 
-        self._add_mat_btn.grid(row=2, column=0, columnspan=2, pady=(5,0), sticky="ew")
+        ttk.Label(self._new_mat_frame, text="Young's modulus (GPa):").grid(
+            row=1, column=0
+        )
+        self._new_mat_value_entry.grid(row=1, column=1, sticky="ew")
+        self._add_mat_btn.grid(row=2, column=0, columnspan=2, pady=(5, 0), sticky="ew")
 
     def _layout_term_frame(self):
         self._send_btn.pack(side=tk.RIGHT)
@@ -674,7 +688,7 @@ class Ui:
         self._observer_life.end()
         # At this point, we are guaranteed that the event loop will not call
         # into Tk anymore.
-        
+
         self._root.quit()
 
     def run(self):
@@ -696,11 +710,13 @@ class Ui:
         self._root.bind_all("<KeyRelease-Right>", self._on_right_release)
 
     def ignore_arrow_event(self, event):
-        
-        is_text_widget = isinstance(event.widget, (tk.Entry, ttk.Entry, tk.Text, tk.Spinbox, ttk.Spinbox, tk.Listbox))
+
+        is_text_widget = isinstance(
+            event.widget,
+            (tk.Entry, ttk.Entry, tk.Text, tk.Spinbox, ttk.Spinbox, tk.Listbox),
+        )
         if self._use_arrow_keys.get() and is_text_widget:
             return True
-       
 
     def _on_left_press(self, event):
         if self.ignore_arrow_event(event):
@@ -822,7 +838,7 @@ class Ui:
             "<Button-1>",
             lambda event: self._set_active_actuator_section("arrow"),
         )
-    
+
     def _apply_material(self):
         mat = self._mat_listbox.get()
         if not mat or mat not in YOUNGS_MODULUS_MAP:
@@ -842,9 +858,9 @@ class Ui:
         except ValueError:
             messagebox.showwarning("Add material", "Young's modulus must be a number")
             return
-        # 
+        #
         YOUNGS_MODULUS_MAP[name] = youngs_val
-        # new name appears 
+        # new name appears
         self._mat_listbox._refresh()
         # clear inputs
         self._new_mat_name_entry.delete(0, tk.END)
@@ -923,11 +939,11 @@ class Ui:
 
         self._time_angle_plot.update(
             data.get_field_values(FieldKind.TIMESTAMP_US),
-            data.get_field_values(FieldKind.ANGLE_DEG)
+            data.get_field_values(FieldKind.ANGLE_DEG),
         )
         self._time_force_plot.update(
             data.get_field_values(FieldKind.TIMESTAMP_US),
-            data.get_field_values(FieldKind.FORCE_LB)
+            data.get_field_values(FieldKind.FORCE_LB),
         )
         # TODO: stress-strain plot
 
@@ -950,7 +966,7 @@ class Ui:
         self._ss_plot.clear()
 
     def _export_all(self):
-        notes = self._get_notes() # grab the current notes text
+        notes = self._get_notes()  # grab the current notes text
         data = self._data_proc.data
         self._export_mgr.export_all(self._session, data, notes)
         messagebox.showinfo("Export", "Exported successfully")

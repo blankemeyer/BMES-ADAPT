@@ -15,3 +15,19 @@ adapt = "adapt.main:main"
 
 [project.entry-points."pipx.run"]
 adapt = "adapt.main:main"
+
+[tool.ruff]
+target-version = "py312"
+
+[tool.ruff.lint]
+select = [
+  "B",
+  "E",
+  "F",
+  "I",
+  "SIM",
+  "UP",
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
