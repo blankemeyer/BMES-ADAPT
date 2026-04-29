@@ -1,8 +1,8 @@
-from .observer import ArduinoObserver, ObserverLife
 from .open_port import NoConnectionError, OpenPort, OpenPortObserver
 from .serial import connect, ConnectionObserver
 from .state import StateKind
 
+from ..backend import BackendObserver, ObserverLife
 from ..command import Command
 from ..data import Measurement
 
@@ -100,11 +100,11 @@ class EventContextOpenPortObserver(OpenPortObserver):
 
 
 class ObserverContainer:
-    def __init__(self, obs: ArduinoObserver, life: ObserverLife):
+    def __init__(self, obs: BackendObserver, life: ObserverLife):
         self._observer = obs
         self._life = life
 
-    def with_observer(self, f: Callable[[ArduinoObserver], None]) -> bool:
+    def with_observer(self, f: Callable[[BackendObserver], None]) -> bool:
         return self._life.with_(lambda: f(self._observer))
 
 
@@ -114,7 +114,7 @@ class EventContext:
         self._obs_containers = []
         self._open_port = None
 
-    def add_observer(self, obs: ArduinoObserver, life: ObserverLife):
+    def add_observer(self, obs: BackendObserver, life: ObserverLife):
         container = ObserverContainer(obs, life)
         self._obs_containers.append(container)
 
@@ -131,7 +131,7 @@ class EventContext:
             self._open_port.close()
             self._open_port = None
 
-    def foreach_observer(self, f: Callable[[ArduinoObserver], None]):
+    def foreach_observer(self, f: Callable[[BackendObserver], None]):
         new_containers = []
 
         for container in self._obs_containers:
@@ -161,7 +161,7 @@ class QuitEvent(Event):
 
 
 class AddObserverEvent(Event):
-    def __init__(self, obs: ArduinoObserver, life: ObserverLife):
+    def __init__(self, obs: BackendObserver, life: ObserverLife):
         self._observer = obs
         self._life = life
 

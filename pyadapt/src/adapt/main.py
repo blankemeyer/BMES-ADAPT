@@ -1,5 +1,6 @@
-from .arduino import Arduino
+from .arduino import ArduinoBackend
 from . import cli
+from .log_backend import LogBackend
 from .ui import Ui
 
 import logging
@@ -22,5 +23,6 @@ def main():
     args = cli.parse_args()
     configure_logging(args)
 
-    with Arduino() as arduino:
-        Ui(arduino).run()
+    with ArduinoBackend() as backend:
+        backend = LogBackend(backend)
+        Ui(backend).run()

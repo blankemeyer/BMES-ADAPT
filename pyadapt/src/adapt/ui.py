@@ -1,9 +1,10 @@
-from .arduino import Arduino, ArduinoObserver, ObserverLife
+from .backend import Backend, BackendObserver, ObserverLife
 from .command import ExtendCommand, RetractCommand, SetForceCommand, StopCommand
 from .data import DataProcessor, FieldKind, Measurement
 from .export import ExportManager
 from .session import Session
-from . import arduino, util
+from .state import StateKind
+from . import util
 
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 import matplotlib.pyplot as plt
@@ -224,9 +225,8 @@ class MaterialListbox(Widget):
 
 
 class ConnectDialog:
-    def __init__(self, master, ui, arduino):
-        self._arduino = arduino
-        self._ui = ui
+    def __init__(self, master, backend: Backend):
+        self._backend = backend
         self._win = tk.Toplevel(master)
         self._init_win(master)
         self._layout_win()
@@ -278,7 +278,7 @@ class ConnectDialog:
     def _connect(self):
         (item,) = self._port_tree.selection()
         port = self._port_tree.item(item, option="text")
-        self._arduino.open_port(port)
+        self._backend.open_port(port)
         self.close()
 
     def close(self):
@@ -315,7 +315,7 @@ class Notes(Widget):
         self._text.grid(**kwargs)
 
 
-class UiArduinoObserver(ArduinoObserver):
+class UiBackendObserver(BackendObserver):
     def __init__(self, root: Tk, data_proc: DataProcessor):
         self._root = root
         self._data_proc = data_proc
@@ -335,8 +335,8 @@ class UiArduinoObserver(ArduinoObserver):
         self._root.event_generate(UiEvent.NEW_DATA)
 
     @override
-    def notify_state(self, kind: arduino.StateKind):
-        if kind == arduino.StateKind.READY:
+    def notify_state(self, kind: StateKind):
+        if kind == StateKind.READY:
             self._root.event_generate(UiEvent.READY_STATE)
         else:
             # TODO
@@ -344,8 +344,8 @@ class UiArduinoObserver(ArduinoObserver):
 
 
 class Ui:
-    def __init__(self, arduino: Arduino):
-        self._arduino = arduino
+    def __init__(self, backend: Backend):
+        self._backend = backend
         self._observer_life = ObserverLife()
         self._export_mgr = ExportManager()
         self._session = Session()
@@ -678,8 +678,8 @@ class Ui:
         self._root.quit()
 
     def run(self):
-        arduino_observer = UiArduinoObserver(self._root, self._data_proc)
-        self._arduino.add_observer(arduino_observer, self._observer_life)
+        backend_observer = UiBackendObserver(self._root, self._data_proc)
+        self._backend.add_observer(backend_observer, self._observer_life)
         self._root.mainloop()
 
     def _browse_directory(self):
@@ -732,32 +732,32 @@ class Ui:
 
     def _start_key_motion(self, extend: bool):
         if extend:
-            self._arduino.send_command(ExtendCommand(KEY_HOLD_MOVE_DURATION_MS))
+            self._backend.send_command(ExtendCommand(KEY_HOLD_MOVE_DURATION_MS))
         else:
-            self._arduino.send_command(RetractCommand(KEY_HOLD_MOVE_DURATION_MS))
+            self._backend.send_command(RetractCommand(KEY_HOLD_MOVE_DURATION_MS))
 
     def _stop_key_motion(self):
-        self._arduino.send_command(StopCommand())
+        self._backend.send_command(StopCommand())
 
     def _extend_actuator(self):
         self._set_active_actuator_section("manual")
-        self._arduino.send_command(ExtendCommand(self._duration_ms))
+        self._backend.send_command(ExtendCommand(self._duration_ms))
 
     def _retract_actuator(self):
         self._set_active_actuator_section("manual")
-        self._arduino.send_command(RetractCommand(self._duration_ms))
+        self._backend.send_command(RetractCommand(self._duration_ms))
 
     def _fully_retract_actuator(self):
         self._set_active_actuator_section("manual")
-        self._arduino.send_command(RetractCommand(MAX_DURATION_MS))
+        self._backend.send_command(RetractCommand(MAX_DURATION_MS))
 
     def _stop_actuator(self):
-        self._arduino.send_command(StopCommand())
+        self._backend.send_command(StopCommand())
 
     def _set_force(self):
         self._set_active_actuator_section("pid")
         force = float(self._force_spinbox.get())
-        self._arduino.send_command(SetForceCommand(force))
+        self._backend.send_command(SetForceCommand(force))
         self._pid_active = True
 
     def _on_arrow_checkbox_changed(self):
@@ -913,10 +913,10 @@ class Ui:
             w.state([state])
 
     def _show_connect_dialog(self):
-        ConnectDialog(self._root, self, self._arduino).run()
+        ConnectDialog(self._root, self._backend).run()
 
     def _disconnect(self):
-        self._arduino.close_port()
+        self._backend.close_port()
 
     def _handle_new_data(self):
         data = self._data_proc.data
@@ -932,11 +932,11 @@ class Ui:
         # TODO: stress-strain plot
 
     def _start_data_collection(self):
-        self._arduino.enable_continuous_measurement()
+        self._backend.enable_continuous_measurement()
         self._setup_stop_button()
 
     def _stop_data_collection(self):
-        self._arduino.disable_continuous_measurement()
+        self._backend.disable_continuous_measurement()
         self._setup_start_button()
 
     def _handle_ready_state(self):
