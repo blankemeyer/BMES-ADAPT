@@ -278,8 +278,8 @@ class MotionCommandParser(CommandParser):
         if len(operands) == 1:
             try:
                 duration_ms = int(operands[0])
-            except ValueError:
-                raise NotACommandError("failed to parse 'duration_ms' operand")
+            except ValueError as e:
+                raise NotACommandError("failed to parse 'duration_ms' operand") from e
 
         return self._make_cmd(duration_ms)
 
@@ -295,8 +295,8 @@ class SetForceCommandParser(CommandParser):
 
         try:
             force_lb = float(operands[0])
-        except ValueError:
-            raise NotACommandError("failed to parse 'force_lb' operand")
+        except ValueError as e:
+            raise NotACommandError("failed to parse 'force_lb' operand") from e
 
         return SetForceCommand(force_lb)
 
@@ -334,7 +334,7 @@ def parse_command(s: str) -> Command:
     try:
         make_parser = COMMAND_PARSER_MAP[opcode_str]
     except KeyError:
-        raise NotACommandError(f"'{opcode_str}' is not a recognized opcode")
+        raise NotACommandError(f"'{opcode_str}' is not a recognized opcode") from None
 
     parser = make_parser()
 
