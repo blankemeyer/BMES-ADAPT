@@ -6,31 +6,41 @@
 namespace adapt
 {
 
+namespace la
+{
+
+using Speed = uint8_t;
+
+enum class Direction : uint8_t
+{
+  Backward = 0,
+  Forward = 1,
+};
+
+struct Vector
+{
+  Direction direction;
+  Speed speed;
+};
+
 class LinearActuator
 {
 public:
-  LinearActuator (Hal &hal);
+  LinearActuator (Hal &hal, Pin fwd_pin, Pin bwd_pin);
 
   void begin ();
-  bool is_moving () const;
-  void update ();
-  void start_pid ();
-  void move (TimeMs duration_ms, int dir);
+  void move (Vector vector);
+  void move (Direction direction, Speed speed);
   void stop ();
-  void continuous (int dir);
-  void set_pid_velocity (float velocity);
 
 private:
   Hal &hal;
-  TimeMs motion_start_time{ 0 };
-  TimeMs motion_duration_ms{ 0 };
-  int active_pwm_pin;
-  int inactive_pwm_pin;
-  bool in_pid{ false };
-
-  void configure_pins ();
-  void actuate (int dir);
+  Pin pin_table[2];
 };
+
+} // namespace la
+
+using la::LinearActuator;
 
 } // namespace adapt
 

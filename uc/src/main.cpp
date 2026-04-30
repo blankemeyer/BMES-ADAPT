@@ -6,9 +6,9 @@
 #include "Imu.h"
 #include "LinearActuator.h"
 #include "Lsm6dsoxImu.h"
-#include "PidController.h"
 #include "Scale.h"
 #include "SerialTextSink.h"
+#include "State.h"
 #include "TextPrinter.h"
 #include "config.h"
 
@@ -23,11 +23,12 @@ static SerialTextSink g_serial_text_sink{ g_hal };
 static TextPrinter g_serial_printer{ g_serial_text_sink };
 static Hx711Scale g_scale{ SCALE_DOUT_PIN, SCALE_SCK_PIN };
 static Lsm6dsoxImu g_imu;
-static LinearActuator g_lin_act{ g_hal };
-static PidController g_force_controller;
+static LinearActuator g_lin_act{ g_hal, /*fwd_pin=*/LIN_ACT_RPWM_PIN,
+                                 /*bwd_pin=*/LIN_ACT_LPWM_PIN };
+static Context g_context{ g_lin_act, g_scale, g_imu };
+static State g_state;
 
 static TimeMs g_last_time_ms = 0;
-static float g_target_force_lb = 0.f;
 
 static void
 setup_serial ()
@@ -69,8 +70,6 @@ setup (void)
   setup_linear_actuator ();
   setup_scale ();
 
-  g_force_controller.set_kp (1.f);
-
   g_serial_printer.println ('a');
   Serial.flush ();
 
@@ -92,86 +91,100 @@ serve_measure_command (const char *args)
 }
 
 static void
-serve_set_force_command (const char *args)
+serve_move_command (const char *args, la::Direction direction)
 {
-  float force_lb;
-  if (sscanf (args, "%f", &force_lb) != 1)
-    return;
+  la::Vector vector;
+  vector.direction = direction;
+  vector.speed = 255;
 
-  g_target_force_lb = force_lb;
-}
-
-static void
-serve_motion_command (const char *args, int dir)
-{
   TimeMs duration_ms;
-  if (sscanf (args, "%" ADAPT_TIME_MS_CONV, &duration_ms) != 1)
-    return;
+  if (sscanf (args, "%" ADAPT_TIME_MS_CONV, &duration_ms) == 1)
+    {
+      duration_ms = constrain (duration_ms, LIN_ACT_MIN_MOVE_DURATION_MS,
+                               LIN_ACT_MAX_MOVE_DURATION_MS);
 
-  duration_ms = constrain (duration_ms, LIN_ACT_MIN_MOVE_DURATION_MS,
-                           LIN_ACT_MAX_MOVE_DURATION_MS);
-  g_lin_act.move (duration_ms, dir);
+      g_state.move (g_context, vector, MotionLifetime (g_hal, duration_ms));
+    }
+  else
+    g_state.move (g_context, vector, MotionLifetime ());
 }
 
 static void
 serve_extend_command (const char *args)
 {
-  serve_motion_command (args, 1);
+  serve_move_command (args, la::Direction::Forward);
 }
 
 static void
 serve_retract_command (const char *args)
 {
-  serve_motion_command (args, 0);
-}
-
-static void
-serve_continuous_extend_command (const char *args)
-{
-  g_lin_act.continuous (1);
-}
-
-static void
-serve_continuous_retract_command (const char *args)
-{
-  g_lin_act.continuous (0);
+  serve_move_command (args, la::Direction::Backward);
 }
 
 static void
 serve_stop_command (const char *args)
 {
-  g_lin_act.stop ();
+  g_state.stop (g_context);
+}
+
+static void
+serve_pid_command (const char *args, ControlVarKind cv_kind)
+{
+  float setpoint;
+  if (sscanf (args, "%f", &setpoint) != 1)
+    return;
+
+  g_state.start_pid (g_context, cv_kind, setpoint);
+}
+
+static void
+serve_force_pid_command (const char *args)
+{
+  serve_pid_command (args, ControlVarKind::Force);
+}
+
+static void
+serve_angle_pid_command (const char *args)
+{
+  serve_pid_command (args, ControlVarKind::Angle);
 }
 
 static void
 serve_command (char name, const char *args)
 {
-  switch (name)
+  static void (*const table[26]) (const char *args) = {
+    /* a */ serve_angle_pid_command,
+    /* b */ NULL,
+    /* c */ NULL,
+    /* d */ NULL,
+    /* e */ serve_extend_command,
+    /* f */ serve_force_pid_command,
+    /* g */ serve_measure_command,
+    /* h */ NULL,
+    /* i */ NULL,
+    /* j */ NULL,
+    /* k */ NULL,
+    /* l */ NULL,
+    /* m */ NULL,
+    /* n */ NULL,
+    /* o */ NULL,
+    /* p */ NULL,
+    /* q */ NULL,
+    /* r */ serve_retract_command,
+    /* s */ serve_stop_command,
+    /* t */ NULL,
+    /* u */ NULL,
+    /* v */ NULL,
+    /* w */ NULL,
+    /* x */ NULL,
+    /* y */ NULL,
+    /* z */ NULL,
+  };
+
+  if ('a' <= name && name <= 'z')
     {
-    case 'g':
-      serve_measure_command (args);
-      break;
-    case 'e':
-      serve_extend_command (args);
-      break;
-    case 'r':
-      serve_retract_command (args);
-      break;
-    case 's':
-      serve_stop_command (args);
-      break;
-    case 'p':
-      g_lin_act.start_pid ();
-      break;
-    case 'f':
-      serve_set_force_command (args);
-      break;
-    case 'd':
-      serve_continuous_extend_command (args);
-      break;
-    case 'a':
-      serve_continuous_retract_command (args);
-      break;
+      auto &f = table[name - 'a'];
+      f (args);
     }
 }
 
@@ -195,11 +208,7 @@ loop (void)
   g_last_time_ms = time_ms;
 
   g_imu.update (dt_ms);
-  g_lin_act.update ();
-
-  float force_n = g_scale.get_force_n ();
-  float pid_out = g_force_controller.update (dt_ms, force_n);
-  g_lin_act.set_pid_velocity (pid_out);
+  g_state.update (g_context, dt_ms);
 
   if (Serial.available () > 0)
     serve_incoming_command ();
