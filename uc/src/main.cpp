@@ -6,6 +6,7 @@
 #include "Imu.h"
 #include "LinearActuator.h"
 #include "Lsm6dsoxImu.h"
+#include "PidController.h"
 #include "Scale.h"
 #include "SerialTextSink.h"
 #include "TextPrinter.h"
@@ -23,6 +24,7 @@ static TextPrinter g_serial_printer{ g_serial_text_sink };
 static Hx711Scale g_scale{ SCALE_DOUT_PIN, SCALE_SCK_PIN };
 static Lsm6dsoxImu g_imu;
 static LinearActuator g_lin_act{ g_hal };
+static PidController g_force_controller;
 
 static TimeMs g_last_time_ms = 0;
 static float g_target_force_lb = 0.f;
@@ -66,6 +68,8 @@ setup (void)
   setup_imu ();
   setup_linear_actuator ();
   setup_scale ();
+
+  g_force_controller.set_kp (1.f);
 
   g_serial_printer.println ('a');
   Serial.flush ();
@@ -183,27 +187,6 @@ serve_incoming_command ()
   serve_command (cmd_buf[0], cmd_buf + 1);
 }
 
-static float
-pid (float measured_force, TimeMs dt_ms)
-{
-  static float previous_error = 0.f;
-  static float integral = 0.f;
-  static float kp = 1.f;
-  static float ki = 0.f;
-  static float kd = 0.f;
-
-  float dt = (dt_ms == 0) ? 1.f : static_cast<float> (dt_ms);
-
-  float error = g_target_force_lb - measured_force;
-  float proportional = error;
-  integral += error * dt;
-  float derivative = (error - previous_error) / dt;
-
-  previous_error = error;
-
-  return kp * proportional + ki * integral + kd * derivative;
-}
-
 void
 loop (void)
 {
@@ -214,8 +197,8 @@ loop (void)
   g_imu.update (dt_ms);
   g_lin_act.update ();
 
-  float force = g_scale.get_force_n ();
-  float pid_out = pid (force, dt_ms);
+  float force_n = g_scale.get_force_n ();
+  float pid_out = g_force_controller.update (dt_ms, force_n);
   g_lin_act.set_pid_velocity (pid_out);
 
   if (Serial.available () > 0)
