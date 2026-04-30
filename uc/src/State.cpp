@@ -49,9 +49,6 @@ State::start_pid (Context &ctx, ControlVarKind cv_kind, float setpoint)
 void
 State::update (Context &ctx, TimeMs dt_ms)
 {
-  float pid_proc_var;
-  float pid_output;
-
   switch (this->kind)
     {
     case StateKind::Stopped:
