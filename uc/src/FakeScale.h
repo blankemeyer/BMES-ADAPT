@@ -6,27 +6,27 @@
 namespace adapt
 {
 
-class FakeScale : public Scale
+class FakeScale
 {
 public:
   bool
-  begin () override
+  begin ()
   {
     return true;
   }
 
   void
-  tare () override
+  tare ()
   {
   }
 
   void
-  update () override
+  update ()
   {
   }
 
   float
-  get_force_n () const override
+  get_force_n () const
   {
     return 0.f;
   }

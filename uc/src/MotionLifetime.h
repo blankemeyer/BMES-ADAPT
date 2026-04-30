@@ -14,14 +14,30 @@ enum class MotionLifetimeKind : uint8_t
   Indefinite,
 };
 
-class MotionLifetime
+template <typename Hal> class MotionLifetime
 {
 public:
-  MotionLifetime ();
-  MotionLifetime (Hal &hal, TimeMs duration_ms);
+  MotionLifetime () : kind{ MotionLifetimeKind::Indefinite } {}
 
-  void start ();
-  bool is_expired ();
+  MotionLifetime (Hal &hal, TimeMs duration_ms)
+      : hal{ &hal }, kind{ MotionLifetimeKind::Definite },
+        duration_ms{ duration_ms }
+  {
+  }
+
+  void
+  start ()
+  {
+    if (this->kind == MotionLifetimeKind::Definite)
+      this->start_ms = this->hal->get_time_ms ();
+  }
+
+  bool
+  is_expired ()
+  {
+    return this->kind == MotionLifetimeKind::Definite
+           && this->hal->get_time_ms () - this->start_ms > this->duration_ms;
+  }
 
 private:
   Hal *hal;

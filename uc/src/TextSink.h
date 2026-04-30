@@ -3,14 +3,14 @@
 
 namespace adapt {
 
-class TextSink
-{
-public:
-  virtual ~TextSink() = default;
+// class TextSink
+// {
+// public:
+//   virtual ~TextSink() = default;
 
-  virtual void put_char (char c) = 0;
-  virtual void put_str (const char *s) = 0;
-};
+//   virtual void put_char (char c) = 0;
+//   virtual void put_str (const char *s) = 0;
+// };
 
 } // namespace adapt
 

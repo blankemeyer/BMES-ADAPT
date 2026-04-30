@@ -6,20 +6,45 @@
 namespace adapt
 {
 
-class TextPrinter
+template <typename Sink> class TextPrinter
 {
 public:
-  TextPrinter (TextSink &sink);
+  TextPrinter (Sink &sink) : sink{ sink } {}
 
-  void print (char c);
-  void print (const char *s);
+  void
+  print (char c)
+  {
+    this->sink.put_char (c);
+  }
 
-  void println ();
-  void println (char c);
-  void println (const char *s);
+  void
+  print (const char *s)
+  {
+    this->sink.put_str (s);
+  }
+
+  void
+  println ()
+  {
+    this->sink.put_char ('\n');
+  }
+
+  void
+  println (char c)
+  {
+    this->print (c);
+    this->println ();
+  }
+
+  void
+  println (const char *s)
+  {
+    this->print (s);
+    this->println ();
+  }
 
 private:
-  TextSink &sink;
+  Sink &sink;
 };
 
 } // namespace adapt

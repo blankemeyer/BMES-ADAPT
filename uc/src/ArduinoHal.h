@@ -4,23 +4,26 @@
 #include "Hal.h"
 
 #include <stddef.h>
+#include <stdint.h>
 
 namespace adapt
 {
 
-class ArduinoHal : public Hal
+class ArduinoHal
 {
 public:
-  void configure_pin (Pin pin, PinMode mode) override;
+  using Pin = uint8_t;
 
-  void write_digital (Pin pin, DigitalValue value) override;
-  void pulse (Pin pin, PwmDuty duty) override;
+  void configure_pin (Pin pin, PinMode mode);
 
-  void configure_serial (SerialBaud baud) override;
-  void transmit_serial (const unsigned char *data, size_t data_size) override;
+  void write_digital (Pin pin, DigitalValue value);
+  void pulse (Pin pin, PwmDuty duty);
 
-  TimeMs get_time_ms () override;
-  TimeUs get_time_us () override;
+  void configure_serial (SerialBaud baud);
+  void transmit_serial (const unsigned char *data, size_t data_size);
+
+  TimeMs get_time_ms ();
+  TimeUs get_time_us ();
 
 private:
   static uint8_t encode_pin (Pin pin);

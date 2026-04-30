@@ -18,15 +18,19 @@
 
 using namespace adapt;
 
-static ArduinoHal g_hal;
-static SerialTextSink g_serial_text_sink{ g_hal };
-static TextPrinter g_serial_printer{ g_serial_text_sink };
-static Hx711Scale g_scale{ SCALE_DOUT_PIN, SCALE_SCK_PIN };
-static Lsm6dsoxImu g_imu;
-static LinearActuator g_lin_act{ g_hal, /*fwd_pin=*/LIN_ACT_RPWM_PIN,
-                                 /*bwd_pin=*/LIN_ACT_LPWM_PIN };
-static Context g_context{ g_lin_act, g_scale, g_imu };
-static State g_state;
+using Hal = ArduinoHal;
+using Scale = Hx711Scale;
+using Imu = Lsm6dsoxImu;
+
+static Hal g_hal;
+static SerialTextSink<Hal> g_serial_text_sink{ g_hal };
+static TextPrinter<SerialTextSink<Hal>> g_serial_printer{ g_serial_text_sink };
+static Scale g_scale{ SCALE_DOUT_PIN, SCALE_SCK_PIN };
+static Imu g_imu;
+static LinearActuator<Hal> g_lin_act{ g_hal, /*fwd_pin=*/LIN_ACT_RPWM_PIN,
+                                      /*bwd_pin=*/LIN_ACT_LPWM_PIN };
+static Context<Hal, Scale, Imu> g_context{ g_lin_act, g_scale, g_imu };
+static State<Hal, Scale, Imu> g_state;
 
 static TimeMs g_last_time_ms = 0;
 
@@ -103,10 +107,11 @@ serve_move_command (const char *args, la::Direction direction)
       duration_ms = constrain (duration_ms, LIN_ACT_MIN_MOVE_DURATION_MS,
                                LIN_ACT_MAX_MOVE_DURATION_MS);
 
-      g_state.move (g_context, vector, MotionLifetime (g_hal, duration_ms));
+      g_state.move (g_context, vector,
+                    MotionLifetime<Hal> (g_hal, duration_ms));
     }
   else
-    g_state.move (g_context, vector, MotionLifetime ());
+    g_state.move (g_context, vector, MotionLifetime<Hal> ());
 }
 
 static void

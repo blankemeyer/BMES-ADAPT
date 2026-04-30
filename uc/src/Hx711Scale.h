@@ -15,16 +15,16 @@ enum class Hx711Gain : unsigned char
   OneTwentyEight = 128,
 };
 
-class Hx711Scale : public Scale
+class Hx711Scale
 {
 public:
   Hx711Scale (int dout_pin, int sck_pin,
               Hx711Gain gain = Hx711Gain::OneTwentyEight);
 
-  bool begin () override;
-  void tare () override;
-  void update () override;
-  float get_force_n () const override;
+  bool begin ();
+  void tare ();
+  void update ();
+  float get_force_n () const;
 
 private:
   HX711 adc;

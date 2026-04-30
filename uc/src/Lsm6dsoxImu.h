@@ -8,12 +8,12 @@
 namespace adapt
 {
 
-class Lsm6dsoxImu : public Imu
+class Lsm6dsoxImu
 {
 public:
-  bool begin () override;
-  void update (TimeMs dt_ms) override;
-  float get_angle_rad () const override;
+  bool begin ();
+  void update (TimeMs dt_ms);
+  float get_angle_rad () const;
 
 private:
   static float get_raw_gyro_rate (const sensors_event_t &gyro);

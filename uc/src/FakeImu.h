@@ -6,22 +6,22 @@
 namespace adapt
 {
 
-class FakeImu : public Imu
+class FakeImu
 {
 public:
   bool
-  begin () override
+  begin ()
   {
     return true;
   }
 
   void
-  update (TimeMs dt_ms) override
+  update (TimeMs dt_ms)
   {
   }
 
   float
-  get_angle_rad () const override
+  get_angle_rad () const
   {
     return 0.f;
   }
