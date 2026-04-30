@@ -22,8 +22,6 @@
 #define HALL_RETRACT_PIN 4
 #define HALL_EXTEND_PIN 3
 
-#define GYRO_ZERO_RATE_LEVEL_RAD_PER_S -0.009843656981f
-
 #define DEG_PER_RAD 57.295779513082320876798154814105f
 
 class InertialMeasurementUnit {
@@ -34,6 +32,21 @@ public:
 
     this->LSM6DS.setGyroRange(LSM6DS_GYRO_RANGE_250_DPS);
 
+    // Calibration procedure
+
+    sensors_event_t accel, gyro, temp;
+
+    float Sum = 0.f;
+
+    // Take the average of 10 measurements of angular velocity
+    for (int i = 0; i < 10; i++) {
+      delay(500);
+      this->LSM6DS.getEvent(&accel, &gyro, &temp);
+      Sum += getRawGyroRate (gyro);
+    }
+
+    this->ZeroRateLevel = Sum / 10.f;
+
     return true;
   }
 
@@ -41,15 +54,16 @@ public:
     sensors_event_t accel, gyro, temp;
 
     this->LSM6DS.getEvent(&accel, &gyro, &temp);
-    float AngularRateRadPerMs = (this->getRawGyroRate(gyro) - GYRO_ZERO_RATE_LEVEL_RAD_PER_S) / 1000.f;
+    float AngularRateRadPerMs = (getRawGyroRate(gyro) - this->ZeroRateLevel) / 1000.f;
     this->Angle += AngularRateRadPerMs * DtMs;
   }
 
   float getAngle() { return this->Angle; }
 
 private:
-  float getRawGyroRate(sensors_event_t &gyro) { return gyro.gyro.x; }
+  float getRawGyroRate(sensors_event_t &gyro) { return gyro.gyro.y; }
 
+  float ZeroRateLevel{0.f};
   float Angle{0.f};
   Adafruit_LSM6DSOX LSM6DS;
 };
