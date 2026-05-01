@@ -11,7 +11,7 @@ namespace adapt
 template <typename Hal> class SerialTextSink
 {
 public:
-  SerialTextSink (Hal &hal) : hal{ hal } {}
+  explicit SerialTextSink (Hal &hal) : hal{ hal } {}
 
   void
   put_char (char c)

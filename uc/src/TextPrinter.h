@@ -9,7 +9,7 @@ namespace adapt
 template <typename Sink> class TextPrinter
 {
 public:
-  TextPrinter (Sink &sink) : sink{ sink } {}
+  explicit TextPrinter (Sink &sink) : sink{ sink } {}
 
   void
   print (char c)
