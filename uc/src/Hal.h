@@ -15,21 +15,6 @@ using SerialBaud = unsigned long;
 using TimeMs = unsigned long;
 using TimeUs = unsigned long;
 
-using AdcOutput = unsigned int;
-using PwmDuty = uint8_t;
-
-enum class PinMode : uint8_t
-{
-  Input,
-  Output,
-};
-
-enum class DigitalValue : uint8_t
-{
-  Low = 0,
-  High = 1,
-};
-
 // class Hal
 // {
 // public:

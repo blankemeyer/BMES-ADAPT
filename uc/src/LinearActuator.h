@@ -35,8 +35,8 @@ public:
   void
   begin ()
   {
-    this->hal.configure_pin (this->pin_table[0], PinMode::Output);
-    this->hal.configure_pin (this->pin_table[1], PinMode::Output);
+    this->hal.configure_pin (this->pin_table[0], Hal::PinMode::Output);
+    this->hal.configure_pin (this->pin_table[1], Hal::PinMode::Output);
   }
 
   void
@@ -52,14 +52,14 @@ public:
     auto inactive_idx = !active_idx;
 
     this->hal.pulse (this->pin_table[active_idx], speed);
-    this->hal.write_digital (this->pin_table[inactive_idx], DigitalValue::Low);
+    this->hal.write_digital (this->pin_table[inactive_idx], Hal::DigitalValue::Low);
   }
 
   void
   stop ()
   {
-    this->hal.write_digital (this->pin_table[0], DigitalValue::Low);
-    this->hal.write_digital (this->pin_table[1], DigitalValue::Low);
+    this->hal.write_digital (this->pin_table[0], Hal::DigitalValue::Low);
+    this->hal.write_digital (this->pin_table[1], Hal::DigitalValue::Low);
   }
 
 private:

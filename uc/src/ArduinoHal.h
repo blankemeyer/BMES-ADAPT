@@ -3,6 +3,8 @@
 
 #include "Hal.h"
 
+#include <Arduino.h>
+
 #include <stddef.h>
 #include <stdint.h>
 
@@ -13,24 +15,71 @@ class ArduinoHal
 {
 public:
   using Pin = uint8_t;
+  using AdcOutput = int;
+  using PwmDuty = uint8_t;
 
-  void configure_pin (Pin pin, PinMode mode);
+  enum class PinMode : uint8_t
+  {
+    Input = 0,
+    Output = 1,
+    InputPullup = 2,
+  };
 
-  void write_digital (Pin pin, DigitalValue value);
-  void pulse (Pin pin, PwmDuty duty);
+  enum class DigitalValue : uint8_t
+  {
+    Low = 0,
+    High = 1,
+  };
 
-  void configure_serial (SerialBaud baud);
-  void transmit_serial (const unsigned char *data, size_t data_size);
+  void
+  configure_pin (Pin pin, PinMode mode)
+  {
+    ::pinMode (pin, static_cast<uint8_t> (mode));
+  }
 
-  TimeMs get_time_ms ();
-  TimeUs get_time_us ();
+  void
+  write_digital (Pin pin, DigitalValue value)
+  {
+    ::digitalWrite (pin, static_cast<uint8_t> (value));
+  }
+
+  void
+  pulse (Pin pin, PwmDuty duty)
+  {
+    ::analogWrite (pin, duty);
+  }
+
+  void
+  configure_serial (SerialBaud baud)
+  {
+    auto enc_baud = encode_serial_baud (baud);
+    ::Serial.begin (enc_baud);
+  }
+
+  void
+  transmit_serial (const unsigned char *data, size_t data_size)
+  {
+    ::Serial.write (data, data_size);
+  }
+
+  TimeMs
+  get_time_ms ()
+  {
+    return ::millis ();
+  }
+
+  TimeUs
+  get_time_us ()
+  {
+    return ::micros ();
+  }
 
 private:
-  static uint8_t encode_pin (Pin pin);
-  static uint8_t encode_pin_mode (PinMode mode);
-  static uint8_t encode_digital_value (DigitalValue value);
-  static uint8_t encode_pwm_duty (PwmDuty duty);
-  static long encode_serial_baud (SerialBaud baud);
+  static long
+  encode_serial_baud (SerialBaud baud)
+  {
+    return static_cast<long> (baud);
+  }
 };
 
 } // namespace adapt
