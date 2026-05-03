@@ -67,7 +67,7 @@ setup_imu ()
 }
 
 void
-setup (void)
+setup ()
 {
   setup_serial ();
   setup_imu ();
@@ -206,7 +206,7 @@ serve_incoming_command ()
 }
 
 void
-loop (void)
+loop ()
 {
   TimeMs time_ms = g_hal.get_time_ms ();
   TimeMs dt_ms = time_ms - g_last_time_ms;
