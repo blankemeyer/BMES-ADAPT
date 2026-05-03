@@ -88,9 +88,9 @@ serve_measure_command (const char *args)
 
   Serial.print (g_hal.get_time_us ());
   g_serial_printer.print (',');
-  Serial.print (angle_rad);
+  Serial.print (angle_rad, 5);
   g_serial_printer.print (',');
-  Serial.print (force);
+  Serial.print (force, 5);
   g_serial_printer.println ();
 }
 
