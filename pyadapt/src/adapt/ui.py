@@ -317,6 +317,47 @@ class Notes(Widget):
         self._text.grid(**kwargs)
 
 
+class Tooltip:
+    """A tooltip that appears on hover and disappears when the mouse leaves."""
+    def __init__(self, widget, text):
+        self.widget = widget
+        self.text = text
+        self.tooltip = None
+        self.widget.bind("<Enter>", self._on_enter)
+        self.widget.bind("<Leave>", self._on_leave)
+
+    def _on_enter(self, event):
+        if self.tooltip is None:
+            # Create tooltip window
+            self.tooltip = tk.Toplevel(self.widget)
+            self.tooltip.wm_overrideredirect(True)
+            
+            # Create text label
+            label = tk.Label(
+                self.tooltip,
+                text=self.text,
+                background="#ffffe0",
+                relief=tk.SOLID,
+                borderwidth=1,
+                wraplength=300,
+                justify=tk.LEFT,
+                padx=10,
+                pady=5,
+                font=("Arial", 9),
+            )
+            label.pack()
+            
+            # Position tooltip near mouse
+            x = event.x_root + 10
+            y = event.y_root + 10
+            self.tooltip.wm_geometry(f"+{x}+{y}")
+
+    def _on_leave(self, event):
+        if self.tooltip is not None:
+            self.tooltip.destroy()
+            self.tooltip = None
+
+
 class UiBackendObserver(BackendObserver):
     def __init__(self, root: Tk, data_proc: DataProcessor):
         self._root = root
@@ -458,10 +499,51 @@ class UiFrontend(Frontend):
         self._setup_start_button()
 
     def _init_right_frame(self):
-        self._actuator_frame = ttk.LabelFrame(self._right_frame, text="Actuator")
-        self._youngs_frame = ttk.LabelFrame(self._right_frame, text="Young's Modulus")
+        # Create actuator header frame with title and info icon
+        self._actuator_header = ttk.Frame(self._right_frame)
+        self._actuator_label = ttk.Label(self._actuator_header, text="Actuator", font=("TkDefaultFont", 10, "bold"))
+        self._actuator_info_btn = ttk.Label(
+            self._actuator_header,
+            text="ⓘ",
+            font=("TkDefaultFont", 12),
+            foreground="blue",
+            cursor="coffee_mug",
+        )
+        
+        self._actuator_frame = ttk.LabelFrame(self._right_frame, text="")  # Empty text since we have header
+
+        #do the same for the youngs frame, explaining the different things
+        self._youngs_header = ttk.Frame(self._right_frame)
+        self._youngs_label = ttk.Label(self._youngs_header, text="Young's Modulus", font=("TkDefaultFont", 10, "bold"))
+        self._youngs_info_btn = ttk.Label(
+            self._youngs_header,
+            text="ⓘ",
+            font=("TkDefaultFont", 12),
+            foreground="blue",
+            cursor="coffee_mug",
+        )
+        self._youngs_frame = ttk.LabelFrame(self._right_frame, text="")
         self._notes_frame = ttk.LabelFrame(self._right_frame, text="Notes")
         self._notes = Notes(self._notes_frame)
+        
+        # Add tooltip to info button
+        self._actuator_tooltip = Tooltip(
+            self._actuator_info_btn,
+            "Actuator Controls:\n"
+            "• PID: Set a specific force to approximate\n"
+            "• Timed Control: Extend/Retract for a set duration\n"
+            "• Fully Retract: Actuator automatically returns to initial position\n"
+            "• Arrow Keys: Hold arrow keys to move (if checked)\n"
+        )
+
+        # Add tooltip to info button
+        self._youngs_tooltip = Tooltip(
+            self._youngs_info_btn,
+            "Young's Modulus:\n"
+            "• Use the Name and Young's Modulus fields to add a new material and its properties to the options\n"
+            "• Press 'Add Material' when complete\n"
+            "• Select desired material from options box, and select 'Apply' for the corresponding Young's Modulus to show in the spinbox \n"
+        )
 
         self._init_actuator_frame()
         self._init_youngs_frame()
@@ -599,10 +681,18 @@ class UiFrontend(Frontend):
         self._data_toggle.pack(side=tk.RIGHT)
 
     def _layout_right_frame(self):
+        # Pack youngs header with info icon
+        self._youngs_header.pack(side=tk.TOP, fill=tk.X, padx=5, pady=(5, 2))
+        self._youngs_label.pack(side=tk.LEFT)
+        self._youngs_info_btn.pack(side=tk.LEFT, padx=(5, 0))
+        
         self._youngs_frame.pack(side=tk.TOP, fill=tk.X, expand=True)
-        #self._actuator_frame.pack(side=tk.TOP, fill=tk.X, expand=True)
-        #self._notes_frame.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
-        #self._youngs_frame.pack(side=tk.TOP, padx=5, pady=2)
+        
+        # Pack actuator header with info icon
+        self._actuator_header.pack(side=tk.TOP, fill=tk.X, padx=5, pady=(5, 2))
+        self._actuator_label.pack(side=tk.LEFT)
+        self._actuator_info_btn.pack(side=tk.LEFT, padx=(5, 0))
+        
         self._actuator_frame.pack(side=tk.TOP, padx=5, pady=2)
         self._notes_frame.pack(side=tk.TOP, padx=5, pady=2)
         
@@ -701,8 +791,7 @@ class UiFrontend(Frontend):
     def ignore_arrow_event(self, event):
         
         is_text_widget = isinstance(event.widget, (tk.Entry, ttk.Entry, tk.Text, tk.Spinbox, ttk.Spinbox, tk.Listbox))
-        if self._use_arrow_keys.get() and is_text_widget:
-            return True
+        return self._use_arrow_keys.get() and is_text_widget
        
 
     def _on_left_press(self, event):
