@@ -822,7 +822,7 @@ class UiFrontend(Frontend):
             if section == "force-pid"
             else "ActuatorSection.TLabelframe"
         )
-        self._force_pid_frame.configure(
+        self._angle_pid_frame.configure(
             style="SelectedActuatorSection.TLabelframe"
             if section == "angle-pid"
             else "ActuatorSection.TLabelframe"
