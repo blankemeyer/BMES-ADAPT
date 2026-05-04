@@ -213,6 +213,7 @@ loop ()
   g_last_time_ms = time_ms;
 
   g_imu.update (dt_ms);
+  g_scale.update ();
   g_state.update (g_context, dt_ms);
 
   if (Serial.available () > 0)
