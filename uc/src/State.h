@@ -39,9 +39,8 @@ private:
 public:
   State ()
   {
-    // TODO
-    this->force_pid_controller.set_kp (1.f);
-    this->angle_pid_controller.set_kp (1.f);
+    this->force_pid_controller.set_kp (DEFAULT_FORCE_PID_KP);
+    this->angle_pid_controller.set_kp (DEFAULT_ANGLE_PID_KP);
   }
 
   void
@@ -103,6 +102,9 @@ public:
   }
 
 private:
+  static constexpr float DEFAULT_FORCE_PID_KP{1.f}; // TODO
+  static constexpr float DEFAULT_ANGLE_PID_KP{30.f};
+
   void
   update_manual (Context &ctx)
   {
