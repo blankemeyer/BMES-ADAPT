@@ -99,9 +99,6 @@ public:
       case StateKind::AnglePid:
         this->update_angle_pid (ctx, dt_ms);
         break;
-
-      default:
-        __builtin_unreachable ();
       }
   }
 
