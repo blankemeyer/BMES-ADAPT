@@ -9,7 +9,7 @@ using namespace adapt;
 float
 Lsm6dsoxImu::get_raw_gyro_rate (const sensors_event_t &gyro)
 {
-  return gyro.gyro.x;
+  return gyro.gyro.y;
 }
 
 bool
