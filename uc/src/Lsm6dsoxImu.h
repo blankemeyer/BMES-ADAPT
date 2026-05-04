@@ -18,7 +18,10 @@ public:
 private:
   static float get_raw_gyro_rate (const sensors_event_t &gyro);
 
+  void calibrate ();
+
   float angle_rad{ 0.f };
+  float zero_rate_level_rad_per_s{ 0.f };
   Adafruit_LSM6DSOX imu;
 };
 
