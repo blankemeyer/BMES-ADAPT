@@ -7,8 +7,6 @@
 #include "PidController.h"
 #include "Scale.h"
 
-#include <stdint.h>
-
 namespace adapt
 {
 
