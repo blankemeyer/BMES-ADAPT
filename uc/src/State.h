@@ -50,7 +50,7 @@ public:
   move (Context &ctx, la::Vector vector, MotionLifetime<Hal> &&lifetime)
   {
     ctx.lin_act.move (vector);
-    motion_lifetime.start ();
+    lifetime.start ();
 
     this->kind = StateKind::Manual;
     this->motion_lifetime = lifetime;
