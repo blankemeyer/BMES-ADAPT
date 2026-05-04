@@ -36,7 +36,7 @@ public:
   is_expired ()
   {
     return this->kind == MotionLifetimeKind::Definite
-           && this->hal->get_time_ms () - this->start_ms > this->duration_ms;
+           && this->hal->get_time_ms () - this->start_ms >= this->duration_ms;
   }
 
 private:
