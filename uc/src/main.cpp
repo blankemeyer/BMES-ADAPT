@@ -12,8 +12,7 @@
 #include "TextPrinter.h"
 #include "config.h"
 
-#include <HX711.h>
-
+#include <stdio.h>
 #include <string.h>
 
 using namespace adapt;
