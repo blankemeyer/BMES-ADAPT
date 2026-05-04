@@ -1,9 +1,26 @@
-from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from .backend import Backend, BackendObserver, ObserverLife
+from .command import ExtendCommand, RetractCommand, SetForceCommand, StopCommand
+from .data import DataProcessor, FieldKind, Measurement
+from .export import ExportManager
+from .frontend import Frontend
+from .log_backend_observer import LogBackendObserver
+from .session import Session
+from .state import StateKind
+from . import util
+
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 import matplotlib.pyplot as plt
+
+from abc import ABC, abstractmethod
+from enum import StrEnum
+import threading
 import tkinter as tk
 from tkinter import Tk, ttk, filedialog, simpledialog, messagebox
+from typing import override
+
+
+DEFAULT_LEVER_ARM_M = 0.3683
+DEFAULT_FORCE_AREA_M2 = 0.00003848451
 
 FIGURE_WIDTH = 5
 FIGURE_HEIGHT = 3
@@ -29,9 +46,23 @@ YOUNGS_MODULUS_MAP = {
 }
 
 
-@dataclass
-class InitialState:
-    have_connection: bool
+class UiEvent(StrEnum):
+    """
+    A kind of custom virtual Tk event used by the UI.
+
+    Attributes:
+        NEW_DATA: Indicates that new data has been received from the Arduino,
+                    and that the plots should be updated.
+        CONNECTION_MADE: Indicates that a connection was made with the Arduino.
+        CONNECTION_LOST: Indicates that the connection with the Arduino was
+                           broken.
+        READY_STATE: Indicates that the Arduino is in the 'ready' state.
+    """
+
+    NEW_DATA = "<<NewData>>"
+    CONNECTION_MADE = "<<ConnectionMade>>"
+    CONNECTION_LOST = "<<ConnectionLost>>"
+    READY_STATE = "<<ReadyState>>"
 
 
 class Widget(ABC):
@@ -45,22 +76,43 @@ class Widget(ABC):
 
 
 class Plot(Widget):
-    def __init__(self, **kwargs):
-        master = kwargs["master"]
-        width = kwargs["width"]
-        height = kwargs["height"]
-        self._fig, self._ax = plt.subplots(figsize=(width, height))
+    """
+    A scatter plot widget.
+    """
+
+    def __init__(self, master, x_label: str, y_label: str):
+        """
+        Args:
+            master: The master Tk widget.
+            x_label: The X axis label.
+            y_label: The Y axis label.
+        """
+        figure_size = (FIGURE_WIDTH, FIGURE_HEIGHT)
+        self._fig, self._ax = plt.subplots(figsize=figure_size)
         self._canvas = FigureCanvasTkAgg(self._fig, master=master)
-        self._x_label = kwargs["x_label"]
-        self._y_label = kwargs["y_label"]
+        self._x_label = x_label
+        self._y_label = y_label
+        # The labels should be shown even if no data has been plotted yet.
         self._set_labels()
 
-    def update(self, x_data, y_data):
+    def update(self, x_data: list, y_data: list):
+        """
+        Sets the data for the plot.
+
+        'x_data' and 'y_data' must be of the same length. If they are empty, the
+        plot is simply cleared.
+
+        Args:
+            x_data: The list of X values.
+            y_data: The list of Y values.
+        """
         self._ax.clear()
-        self._ax.scatter(x_data, y_data)
         self._set_labels()
-        self._ax.set_xlim(min(x_data) - 2, max(x_data) + 2)
-        self._ax.set_ylim(min(y_data) - 0.2, max(y_data) + 0.2)
+        if len(x_data) > 0:
+            self._ax.plot(x_data, y_data, marker='.')
+            self._ax.set_xlim(min(x_data) - 2, max(x_data) + 2)
+            self._ax.set_ylim(min(y_data) - 0.2, max(y_data) + 0.2)
+
         self._canvas.draw()
 
     def _set_labels(self):
@@ -68,37 +120,20 @@ class Plot(Widget):
         self._ax.set_ylabel(self._y_label)
 
     def clear(self):
-        # TODO: does this work
-        self._ax.clear()
-        self._canvas.draw()
+        """
+        Clears the plot.
 
-    def pack(self, **kwargs):
-        self._canvas.get_tk_widget().pack(**kwargs)
+        This is equivalent to updating the plot without any data.
+        """
+        self.update([], [])
 
-    def grid(self, **kwargs):
-        self._canvas.get_tk_widget().grid(**kwargs)
+    @override
+    def pack(self, *args, **kwargs):
+        self._canvas.get_tk_widget().pack(*args, **kwargs)
 
-
-class AngleMomentPlot(Plot):
-    def __init__(self, master, width, height):
-        super().__init__(
-            master=master,
-            width=width,
-            height=height,
-            x_label="Angle (rad)",
-            y_label="Moment (Nm)",
-        )
-
-
-class StrainStressPlot(Plot):
-    def __init__(self, master, width, height):
-        super().__init__(
-            master=master,
-            width=width,
-            height=height,
-            x_label="Stress (Pa)",
-            y_label="Strain",
-        )
+    @override
+    def grid(self, *args, **kwargs):
+        self._canvas.get_tk_widget().grid(*args, **kwargs)
 
 
 class DirectoryEntry(Widget):
@@ -126,9 +161,11 @@ class DirectoryEntry(Widget):
     def get(self) -> str:
         return self._var.get()
 
+    @override
     def pack(self, **kwargs):
         self._entry.pack(**kwargs)
 
+    @override
     def grid(self, **kwargs):
         self._entry.grid(**kwargs)
 
@@ -149,9 +186,11 @@ class YoungsModulusSpinbox(Widget):
         self._spinbox.delete(0, tk.END)
         self._spinbox.insert(0, str(val))
 
+    @override
     def pack(self, **kwargs):
         self._spinbox.pack(**kwargs)
 
+    @override
     def grid(self, **kwargs):
         self._spinbox.grid(**kwargs)
 
@@ -178,16 +217,18 @@ class MaterialListbox(Widget):
             return ""
         return self._listbox.get(selection[0])
 
+    @override
     def pack(self, **kwargs):
         self._listbox.pack(**kwargs)
 
+    @override
     def grid(self, **kwargs):
         self._listbox.grid(**kwargs)
 
 
 class ConnectDialog:
-    def __init__(self, master, app):
-        self._app = app
+    def __init__(self, master, backend: Backend):
+        self._backend = backend
         self._win = tk.Toplevel(master)
         self._init_win(master)
         self._layout_win()
@@ -213,7 +254,7 @@ class ConnectDialog:
         self._port_tree.heading("mfr", text="Manufacturer")
         self._port_tree.heading("prod", text="Product")
 
-        for port in sorted(self._app.serial_ports):
+        for port in sorted(util.get_serial_ports()):
             values = [
                 "" if port.vid is None else hex(port.vid),
                 "" if port.pid is None else hex(port.pid),
@@ -239,7 +280,7 @@ class ConnectDialog:
     def _connect(self):
         (item,) = self._port_tree.selection()
         port = self._port_tree.item(item, option="text")
-        self._app.connect(port)
+        self._backend.open_port(port)
         self.close()
 
     def close(self):
@@ -267,11 +308,14 @@ class Notes(Widget):
             self._text.delete("1.0", tk.END)
             self._text.insert(tk.END, text)
 
+    @override
     def pack(self, **kwargs):
         self._text.pack(**kwargs)
 
+    @override
     def grid(self, **kwargs):
         self._text.grid(**kwargs)
+
 
 class Tooltip:
     """A tooltip that appears on hover and disappears when the mouse leaves."""
@@ -313,15 +357,51 @@ class Tooltip:
             self.tooltip.destroy()
             self.tooltip = None
 
-class Ui:
-    def __init__(self, app, init_state: InitialState):
-        self._app = app
+
+class UiBackendObserver(BackendObserver):
+    def __init__(self, root: Tk, data_proc: DataProcessor):
+        self._root = root
+        self._data_proc = data_proc
+
+    @override
+    def notify_connection_made(self):
+        self._root.event_generate(UiEvent.CONNECTION_MADE)
+
+    @override
+    def notify_connection_lost(self):
+        self._root.event_generate(UiEvent.CONNECTION_LOST)
+
+    @override
+    def notify_measurement(self, measure: Measurement):
+        # DataProcessor is thread-safe, so this is OK
+        self._data_proc.feed(measure)
+        self._root.event_generate(UiEvent.NEW_DATA)
+
+    @override
+    def notify_state(self, kind: StateKind):
+        if kind == StateKind.READY:
+            self._root.event_generate(UiEvent.READY_STATE)
+        else:
+            # TODO
+            pass
+
+
+class UiFrontend(Frontend):
+    def __init__(self, backend: Backend):
+        self._backend = backend
+        self._observer_life = ObserverLife()
+        self._export_mgr = ExportManager()
+        self._session = Session()
+        # TODO
+        self._data_proc = DataProcessor(
+            lever_arm_m=DEFAULT_LEVER_ARM_M, force_area_m2=DEFAULT_FORCE_AREA_M2
+        )
         self._root = Tk()
         self._use_arrow_keys = tk.BooleanVar(master=self._root, value=True)
         self._register_styles()
-        self._init_root(app, init_state)
-        if not init_state.have_connection:
-            self._disable_arduino_ui()
+        self._register_event_handlers()
+        self._init_root()
+        self._disable_arduino_ui()
 
         self._layout_root()
         self._bind_actuator_keys()
@@ -351,61 +431,61 @@ class Ui:
             background="#e8f0ff",
         )
 
-    def _init_root(self, app, init_state):
+    def _register_event_handlers(self):
+        self._root.bind(UiEvent.NEW_DATA, lambda _ev: self._handle_new_data())
+        self._root.bind(UiEvent.CONNECTION_MADE, lambda _ev: self._handle_connection_made())
+        self._root.bind(UiEvent.CONNECTION_LOST, lambda _ev: self._handle_connection_lost())
+        self._root.bind(UiEvent.READY_STATE, lambda _ev: self._handle_ready_state())
+
+    def _init_root(self):
         self._root.title("Data Visualizer")
         self._root.geometry("1000x1500")
         self._root.minsize(750, 400)
         self._root.resizable(width=True, height=True)
         self._root.grid_rowconfigure(1, weight=0)
         self._root.grid_columnconfigure(1, weight=0)
-        self._root.protocol("WM_DELETE_WINDOW", self._app.close)
+        self._root.protocol("WM_DELETE_WINDOW", self.close)
 
         self._top_frame = ttk.Frame(self._root)
         self._body_frame = ttk.Frame(self._root)
         self._term_frame = ttk.LabelFrame(self._root, text="Terminal")
 
-        self._init_top_frame(app, init_state)
-        self._init_body_frame(app, init_state)
+        self._init_top_frame()
+        self._init_body_frame()
         self._init_term_frame()
 
-    def _init_top_frame(self, app, init_state: InitialState):
+    def _init_top_frame(self):
         self._dir_entry = DirectoryEntry(self._top_frame)
         self._browse_btn = ttk.Button(
             self._top_frame, text="Browse...", command=self._browse_directory
         )
         self._export_btn = ttk.Button(
-            self._top_frame, text="Export", command=app.export_all
+            self._top_frame, text="Export", command=self._export_all
         )
         self._status_label = ttk.Label(self._top_frame)
         self._conn_toggle = ttk.Button(self._top_frame, style="Connect.TButton")
 
-        self._init_conn_toggle(init_state)
+        self._setup_connect_button()
 
     def _layout_body_frame(self):
         self._paned.pack(fill=tk.BOTH, expand=True)
 
-    def _init_conn_toggle(self, init_state: InitialState):
-        if init_state.have_connection:
-            self._setup_disconnect_button()
-        else:
-            self._setup_connect_button()
-
-    def _init_body_frame(self, app, init_state: InitialState):
+    def _init_body_frame(self):
         self._paned = ttk.PanedWindow(self._body_frame, orient=tk.HORIZONTAL)
         self._data_frame = ttk.LabelFrame(self._paned, text="Data Collection")
         self._right_frame = ttk.Frame(self._paned, width=100)
         self._right_frame.grid(row=0, column=0, sticky="nsew")
 
-
         self._paned.add(self._data_frame, weight=1)
         self._paned.add(self._right_frame, weight=0)
 
-        self._init_data_frame(app)
-        self._init_right_frame(init_state)
+        self._init_data_frame()
+        self._init_right_frame()
 
-    def _init_data_frame(self, app):
-        self._am_plot = AngleMomentPlot(self._data_frame, FIGURE_WIDTH, FIGURE_HEIGHT)
-        self._ss_plot = StrainStressPlot(self._data_frame, FIGURE_WIDTH, FIGURE_HEIGHT)
+    def _init_data_frame(self):
+        self._time_angle_plot = Plot(self._data_frame, x_label="Time", y_label="Angle (deg)")
+        self._time_force_plot = Plot(self._data_frame, x_label="Time", y_label="Force (lb)")
+        self._ss_plot = Plot(self._data_frame, x_label="Strain", y_label="Stress (Pa)")
         self._data_ctl_frame = ttk.Frame(self._data_frame)
 
         self._init_data_ctl_frame()
@@ -418,7 +498,7 @@ class Ui:
 
         self._setup_start_button()
 
-    def _init_right_frame(self, init_state):
+    def _init_right_frame(self):
         # Create actuator header frame with title and info icon
         self._actuator_header = ttk.Frame(self._right_frame)
         self._actuator_label = ttk.Label(self._actuator_header, text="Actuator", font=("TkDefaultFont", 10, "bold"))
@@ -590,7 +670,8 @@ class Ui:
 
     def _layout_data_frame(self):
         self._data_ctl_frame.pack(side=tk.TOP, fill=tk.X)
-        self._am_plot.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
+        self._time_angle_plot.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
+        self._time_force_plot.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
         self._ss_plot.pack(side=tk.TOP, fill=tk.BOTH, expand=True)
 
         self._layout_data_ctl_frame()
@@ -682,16 +763,17 @@ class Ui:
         self._cmd_entry.pack(side=tk.RIGHT, fill=tk.X, expand=True)
 
     def close(self):
+        self._observer_life.end()
+        # At this point, we are guaranteed that the event loop will not call
+        # into Tk anymore.
+        
         self._root.quit()
 
     def run(self):
+        backend_observer = UiBackendObserver(self._root, self._data_proc)
+        backend_observer = LogBackendObserver(backend_observer)
+        self._backend.add_observer(backend_observer, self._observer_life)
         self._root.mainloop()
-
-    def show_export_success_msg(self, prefix):
-        messagebox.showinfo(
-            "Export",
-            f"Exported successfully to {prefix}",
-        )
 
     def _browse_directory(self):
         self._dir_entry.set(filedialog.askdirectory())
@@ -742,32 +824,32 @@ class Ui:
 
     def _start_key_motion(self, extend: bool):
         if extend:
-            self._app.extend_actuator(KEY_HOLD_MOVE_DURATION_MS)
+            self._backend.send_command(ExtendCommand(KEY_HOLD_MOVE_DURATION_MS))
         else:
-            self._app.retract_actuator(KEY_HOLD_MOVE_DURATION_MS)
+            self._backend.send_command(RetractCommand(KEY_HOLD_MOVE_DURATION_MS))
 
     def _stop_key_motion(self):
-        self._app.stop_actuator()
+        self._backend.send_command(StopCommand())
 
     def _extend_actuator(self):
         self._set_active_actuator_section("manual")
-        self._app.extend_actuator(self._duration_ms)
+        self._backend.send_command(ExtendCommand(self._duration_ms))
 
     def _retract_actuator(self):
         self._set_active_actuator_section("manual")
-        self._app.retract_actuator(self._duration_ms)
+        self._backend.send_command(RetractCommand(self._duration_ms))
 
     def _fully_retract_actuator(self):
         self._set_active_actuator_section("manual")
-        self._app.retract_actuator(MAX_DURATION_MS)
+        self._backend.send_command(RetractCommand(MAX_DURATION_MS))
 
     def _stop_actuator(self):
-        self._app.stop_actuator()
+        self._backend.send_command(StopCommand())
 
     def _set_force(self):
         self._set_active_actuator_section("pid")
         force = float(self._force_spinbox.get())
-        self._app.set_force(force)
+        self._backend.send_command(SetForceCommand(force))
         self._pid_active = True
 
     def _on_arrow_checkbox_changed(self):
@@ -832,7 +914,6 @@ class Ui:
             "<Button-1>",
             lambda event: self._set_active_actuator_section("arrow"),
         )
-
     
     def _apply_material(self):
         mat = self._mat_listbox.get()
@@ -861,11 +942,11 @@ class Ui:
         self._new_mat_name_entry.delete(0, tk.END)
         self._new_mat_value_entry.delete(0, tk.END)
 
-    def notify_connect(self):
+    def _handle_connection_made(self):
         self._enable_arduino_ui()
         self._setup_disconnect_button()
 
-    def notify_disconnect(self):
+    def _handle_connection_lost(self):
         self._disable_arduino_ui()
         self._setup_connect_button()
 
@@ -924,24 +1005,49 @@ class Ui:
             w.state([state])
 
     def _show_connect_dialog(self):
-        ConnectDialog(self._root, self._app).run()
+        ConnectDialog(self._root, self._backend).run()
 
     def _disconnect(self):
-        self._app.disconnect()
+        self._backend.close_port()
+
+    def _handle_new_data(self):
+        data = self._data_proc.data
+
+        self._time_angle_plot.update(
+            data.get_field_values(FieldKind.TIMESTAMP_US),
+            data.get_field_values(FieldKind.ANGLE_DEG)
+        )
+        self._time_force_plot.update(
+            data.get_field_values(FieldKind.TIMESTAMP_US),
+            data.get_field_values(FieldKind.FORCE_LB)
+        )
+        # TODO: stress-strain plot
 
     def _start_data_collection(self):
-        self._app.start_data_collection()
+        self._backend.enable_continuous_measurement()
         self._setup_stop_button()
 
     def _stop_data_collection(self):
-        self._app.stop_data_collection()
+        self._backend.disable_continuous_measurement()
         self._setup_start_button()
 
+    def _handle_ready_state(self):
+        # TODO
+        pass
+
     def _clear_plots(self):
-        self._am_plot.clear()
+        self._data_proc.clear()
+        self._time_angle_plot.clear()
+        self._time_force_plot.clear()
         self._ss_plot.clear()
 
-    def get_notes(self) -> str:
+    def _export_all(self):
+        notes = self._get_notes() # grab the current notes text
+        data = self._data_proc.data
+        self._export_mgr.export_all(self._session, data, notes)
+        messagebox.showinfo("Export", "Exported successfully")
+
+    def _get_notes(self) -> str:
         return self._notes.get_notes()
 
     @property
