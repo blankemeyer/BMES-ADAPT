@@ -10,10 +10,10 @@ def parse_measurement(line: str) -> Measurement:
     # TODO: handle error
     words = line.split(",")
     timestamp_us = int(words[0])
-    angle_deg = float(words[1])
+    angle_rad = float(words[1])
     force_n = float(words[2])
 
-    return Measurement(timestamp_us, angle_deg, force_n)
+    return Measurement(timestamp_us, angle_rad, force_n)
 
 
 class StateContext(ABC):

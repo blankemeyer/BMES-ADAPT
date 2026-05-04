@@ -1,5 +1,5 @@
 from .backend import Backend, BackendObserver, ObserverLife
-from .command import ExtendCommand, RetractCommand, SetForceCommand, StopCommand
+from .command import AnglePidCommand, ExtendCommand, ForcePidCommand, RetractCommand, StopCommand
 from .data import DataProcessor, FieldKind, Measurement
 from .export import ExportManager
 from .frontend import Frontend
@@ -19,6 +19,9 @@ from tkinter import Tk, ttk, filedialog, simpledialog, messagebox
 from typing import override
 
 
+NEWTONS_PER_LB = 4.44822
+RADS_PER_DEG = 0.0174532925199
+
 DEFAULT_LEVER_ARM_M = 0.3683
 DEFAULT_FORCE_AREA_M2 = 0.00003848451
 
@@ -34,6 +37,10 @@ KEY_HOLD_MOVE_DURATION_MS = 20000
 MIN_FORCE_LB = 1
 MAX_FORCE_LB = 50
 FORCE_INCREMENT_LB = 0.1
+
+MIN_ANGLE_DEG = 0
+MAX_ANGLE_DEG = 45
+ANGLE_INCREMENT_DEG = 1
 
 MIN_YOUNGS_MODULUS = 0.1
 MAX_YOUNGS_MODULUS = 1000
@@ -549,9 +556,14 @@ class UiFrontend(Frontend):
         self._init_youngs_frame()
 
     def _init_actuator_frame(self):
-        self._pid_frame = ttk.LabelFrame(
+        self._force_pid_frame = ttk.LabelFrame(
             self._actuator_frame,
-            text="PID",
+            text="Force PID",
+            style="ActuatorSection.TLabelframe",
+        )
+        self._angle_pid_frame = ttk.LabelFrame(
+            self._actuator_frame,
+            text="Angle PID",
             style="ActuatorSection.TLabelframe",
         )
         self._manual_frame = ttk.LabelFrame(
@@ -582,15 +594,16 @@ class UiFrontend(Frontend):
             command=self._on_arrow_checkbox_changed,
         )
 
-        self._init_pid_frame()
+        self._init_force_pid_frame()
+        self._init_angle_pid_frame()
         self._init_manual_frame()
-        self._set_active_actuator_section("pid")
+        self._set_active_actuator_section("force-pid")
         self._bind_actuator_section_clicks()
 
-    def _init_pid_frame(self):
-        self._force_frame = ttk.Frame(self._pid_frame)
+    def _init_force_pid_frame(self):
+        self._force_frame = ttk.Frame(self._force_pid_frame)
         self._set_force_btn = ttk.Button(
-            self._pid_frame, text="Set Force", command=self._set_force
+            self._force_pid_frame, text="Set Force", command=self._set_force
         )
 
         self._init_force_frame()
@@ -603,6 +616,23 @@ class UiFrontend(Frontend):
             increment=FORCE_INCREMENT_LB,
         )
         self._force_label = ttk.Label(self._force_frame, text="lb")
+
+    def _init_angle_pid_frame(self):
+        self._angle_frame = ttk.Frame(self._angle_pid_frame)
+        self._set_angle_btn = ttk.Button(
+            self._angle_pid_frame, text="Set Angle", command=self._set_angle
+        )
+
+        self._init_angle_frame()
+
+    def _init_angle_frame(self):
+        self._angle_spinbox = ttk.Spinbox(
+            self._angle_frame,
+            from_=MIN_ANGLE_DEG,
+            to=MAX_ANGLE_DEG,
+            increment=ANGLE_INCREMENT_DEG,
+        )
+        self._angle_label = ttk.Label(self._angle_frame, text="deg")
 
     def _init_manual_frame(self):
         self._duration_frame = ttk.Frame(self._manual_frame)
@@ -707,7 +737,8 @@ class UiFrontend(Frontend):
         self._notes.pack(fill=tk.BOTH, expand=True)
 
     def _layout_actuator_frame(self):
-        self._pid_frame.pack(side=tk.TOP, fill=tk.X, padx=5, pady=2)
+        self._force_pid_frame.pack(side=tk.TOP, fill=tk.X, padx=5, pady=2)
+        self._angle_pid_frame.pack(side=tk.TOP, fill=tk.X, padx=5, pady=2)
         self._manual_frame.pack(side=tk.TOP, fill=tk.X, padx=5, pady=2)
         self._arrow_frame.pack(side=tk.TOP, fill=tk.X, padx=5, pady=2)
         
@@ -718,7 +749,8 @@ class UiFrontend(Frontend):
         self._fully_retract_btn.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=2, ipady=10)
 
         self._use_arrow_check.pack(side=tk.LEFT, padx=5, pady=(5, 5))
-        self._layout_pid_frame()
+        self._layout_force_pid_frame()
+        self._layout_angle_pid_frame()
         self._layout_manual_frame()
 
     def _layout_manual_frame(self):
@@ -732,7 +764,7 @@ class UiFrontend(Frontend):
         self._duration_spinbox.pack(side=tk.LEFT, fill=tk.X, expand=True)
         self._duration_label.pack(side=tk.LEFT)
 
-    def _layout_pid_frame(self):
+    def _layout_force_pid_frame(self):
         self._force_frame.pack(side=tk.TOP)
         self._set_force_btn.pack(side=tk.TOP)
 
@@ -741,6 +773,16 @@ class UiFrontend(Frontend):
     def _layout_force_frame(self):
         self._force_spinbox.pack(side=tk.LEFT, fill=tk.X, expand=True)
         self._force_label.pack(side=tk.LEFT)
+
+    def _layout_angle_pid_frame(self):
+        self._angle_frame.pack(side=tk.TOP)
+        self._set_angle_btn.pack(side=tk.TOP)
+
+        self._layout_angle_frame()
+
+    def _layout_angle_frame(self):
+        self._angle_spinbox.pack(side=tk.LEFT, fill=tk.X, expand=True)
+        self._angle_label.pack(side=tk.LEFT)
 
     def _layout_youngs_frame(self):
         self._youngs_frame.columnconfigure(1, weight=1)
@@ -847,18 +889,31 @@ class UiFrontend(Frontend):
         self._backend.send_command(StopCommand())
 
     def _set_force(self):
-        self._set_active_actuator_section("pid")
-        force = float(self._force_spinbox.get())
-        self._backend.send_command(SetForceCommand(force))
+        self._set_active_actuator_section("force-pid")
+        force_lb = float(self._force_spinbox.get())
+        force_n = NEWTONS_PER_LB * force_lb
+        self._backend.send_command(ForcePidCommand(force_n))
+        self._pid_active = True
+
+    def _set_angle(self):
+        self._set_active_actuator_section("angle-pid")
+        angle_deg = float(self._angle_spinbox.get())
+        angle_rad = RADS_PER_DEG * angle_deg
+        self._backend.send_command(AnglePidCommand(angle_rad))
         self._pid_active = True
 
     def _on_arrow_checkbox_changed(self):
         self._set_active_actuator_section("arrow")
 
     def _set_active_actuator_section(self, section: str):
-        self._pid_frame.configure(
+        self._force_pid_frame.configure(
             style="SelectedActuatorSection.TLabelframe"
-            if section == "pid"
+            if section == "force-pid"
+            else "ActuatorSection.TLabelframe"
+        )
+        self._angle_pid_frame.configure(
+            style="SelectedActuatorSection.TLabelframe"
+            if section == "angle-pid"
             else "ActuatorSection.TLabelframe"
         )
         self._manual_frame.configure(
@@ -873,9 +928,13 @@ class UiFrontend(Frontend):
         )
 
     def _bind_actuator_section_clicks(self):
-        self._pid_frame.bind(
+        self._force_pid_frame.bind(
             "<Button-1>",
-            lambda event: self._set_active_actuator_section("pid"),
+            lambda event: self._set_active_actuator_section("force-pid"),
+        )
+        self._angle_pid_frame.bind(
+            "<Button-1>",
+            lambda event: self._set_active_actuator_section("angle-pid"),
         )
         self._manual_frame.bind(
             "<Button-1>",
@@ -888,11 +947,19 @@ class UiFrontend(Frontend):
 
         self._force_spinbox.bind(
             "<Button-1>",
-            lambda event: self._set_active_actuator_section("pid"),
+            lambda event: self._set_active_actuator_section("force-pid"),
         )
         self._set_force_btn.bind(
             "<Button-1>",
-            lambda event: self._set_active_actuator_section("pid"),
+            lambda event: self._set_active_actuator_section("force-pid"),
+        )
+        self._angle_spinbox.bind(
+            "<Button-1>",
+            lambda event: self._set_active_actuator_section("angle-pid"),
+        )
+        self._set_angle_btn.bind(
+            "<Button-1>",
+            lambda event: self._set_active_actuator_section("angle-pid"),
         )
         self._duration_spinbox.bind(
             "<Button-1>",
@@ -983,11 +1050,16 @@ class UiFrontend(Frontend):
             self._data_toggle,
             # Actuator
             self._actuator_frame,
-            self._pid_frame,
+            self._force_pid_frame,
             self._force_frame,
             self._force_spinbox,
             self._force_label,
             self._set_force_btn,
+            self._angle_pid_frame,
+            self._angle_frame,
+            self._angle_spinbox,
+            self._angle_label,
+            self._set_angle_btn,
             self._manual_frame,
             self._duration_spinbox,
             self._duration_label,

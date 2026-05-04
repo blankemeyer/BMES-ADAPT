@@ -12,7 +12,8 @@ class Opcode(Enum):
 
     Attributes:
         MEASURE: Requests a measurement.
-        SET_FORCE: Sets the PID target force. The force setpoint is supplied in
+        ANGLE_PID:
+        FORCE_PID: Sets the PID target force. The force setpoint is supplied in
                      an operand in decimal format. If the Arduino is in manual
                      control mode, it switches to PID mode.
         EXTEND: Requests the actuator to extend. An optional operand specifies a
@@ -28,7 +29,8 @@ class Opcode(Enum):
     """
 
     MEASURE = "g"
-    SET_FORCE = "f"
+    ANGLE_PID = "a"
+    FORCE_PID = "f"
     EXTEND = "e"
     RETRACT = "r"
     STOP = "s"
@@ -75,27 +77,48 @@ class MeasureCommand(Command):
         return []
 
 
-class SetForceCommand(Command):
-    """
-    A command that requests a specific force setpoint.
-    """
-
-    def __init__(self, force_lb: float):
-        """
-        Args:
-            force_lb: The target force, in pounds.
-        """
-        self._force_lb = force_lb
-
-    @property
-    @override
-    def opcode(self) -> Opcode:
-        return Opcode.SET_FORCE
+class PidCommand(Command):
+    def __init__(self, setpoint: float):
+        self._setpoint = setpoint
 
     @property
     @override
     def operands(self) -> list[str]:
-        return [str(self._force_lb)]
+        return [str(self._setpoint)]
+
+
+class ForcePidCommand(PidCommand):
+    """
+    A command that requests a specific force setpoint.
+    """
+
+    def __init__(self, *args, **kwargs):
+        """
+        See PidCommand for accepted arguments.
+        """
+        super().__init__(*args, **kwargs)
+
+    @property
+    @override
+    def opcode(self) -> Opcode:
+        return Opcode.FORCE_PID
+
+
+class AnglePidCommand(PidCommand):
+    """
+    A command that requests a specific angle setpoint.
+    """
+
+    def __init__(self, *args, **kwargs):
+        """
+        See PidCommand for accepted arguments.
+        """
+        super().__init__(*args, **kwargs)
+
+    @property
+    @override
+    def opcode(self) -> Opcode:
+        return Opcode.ANGLE_PID
 
 
 class MotionCommand(Command):
@@ -284,27 +307,27 @@ class MotionCommandParser(CommandParser):
         return self._make_cmd(duration_ms)
 
 
-class SetForceCommandParser(CommandParser):
-    """
-    A parser for the set-force command.
-    """
+class PidCommandParser(CommandParser):
+    def __init__(self, make_cmd: Callable[[float], PidCommand]):
+        self._make_cmd = make_cmd
 
     @override
     def parse(self, operands: list[str]) -> Command:
         expect_operand_count(operands, ExactExpectedOperandCount(1))
 
         try:
-            force_lb = float(operands[0])
+            setpoint = float(operands[0])
         except ValueError:
-            raise NotACommandError("failed to parse 'force_lb' operand")
+            raise NotACommandError("failed to parse 'setpoint' operand")
 
-        return SetForceCommand(force_lb)
+        return self._make_cmd(setpoint)
 
 
 # Maps an opcode to a (function that constructs a) CommandParser.
 COMMAND_PARSER_MAP = {
     "g": lambda: NullaryCommandParser(MeasureCommand),
-    "f": lambda: SetForceCommandParser(),
+    "a": lambda: PidCommandParser(AnglePidCommand),
+    "f": lambda: PidCommandParser(ForcePidCommand),
     "e": lambda: MotionCommandParser(lambda d: ExtendCommand(duration_ms=d)),
     "r": lambda: MotionCommandParser(lambda d: RetractCommand(duration_ms=d)),
     "s": lambda: NullaryCommandParser(StopCommand),

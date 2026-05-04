@@ -7,6 +7,7 @@ import threading
 FIELD_COUNT = 6
 
 LBS_PER_NEWTON = 0.224809
+DEGS_PER_RAD = 57.295779513082320876798154814105
 
 
 def div_or_inf(a: float, b: float) -> float:
@@ -31,12 +32,12 @@ class Measurement:
     Attributes:
         timestamp_us: The time of measurement, as reported by the Arduino
                         micros() function.
-        angle_deg: The angle of deflection, in degrees.
+        angle_rad: The angle of deflection, in radians.
         force_n: The force registered by the load cell, in newtons.
     """
 
     timestamp_us: int
-    angle_deg: float
+    angle_rad: float
     force_n: float
 
 
@@ -206,7 +207,8 @@ class DataProcessor:
         timestamp_us = measure.timestamp_us
         force_n = measure.force_n
         force_lb = LBS_PER_NEWTON * force_n
-        angle_deg = measure.angle_deg
+        angle_rad = measure.angle_rad
+        angle_deg = DEGS_PER_RAD * angle_rad
 
         moment_nm = self._lever_arm_m * force_n
         stress_pa = div_or_inf(force_n, self._force_area_m2)
