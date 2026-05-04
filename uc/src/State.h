@@ -137,10 +137,17 @@ private:
     float abs_output = (output >= 0.f) ? output : -output;
     auto direction
         = (output >= 0.f) ? la::Direction::Forward : la::Direction::Backward;
+    float desired_speed = 255.f * abs_output;
 
-    auto speed = static_cast<la::Speed> (255.f * abs_output);
-    if (speed > 255)
+    la::Speed speed;
+    if (desired_speed > 255.f)
       speed = 255;
+    else if (desired_speed < 1.f)
+      speed = 0;
+    else if (desired_speed < 128.f)
+      speed = 128;
+    else
+      speed = static_cast<la::Speed> (desired_speed);
 
     ctx.lin_act.move (direction, speed);
   }
