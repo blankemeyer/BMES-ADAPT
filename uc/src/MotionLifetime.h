@@ -1,3 +1,7 @@
+/**
+ * @file MotionLifetime.h
+ */
+
 #ifndef ADAPT_MOTION_LIFETIME_H
 #define ADAPT_MOTION_LIFETIME_H
 

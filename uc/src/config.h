@@ -1,3 +1,7 @@
+/**
+ * @file config.h
+ */
+
 #ifndef ADAPT_CONFIG_H
 #define ADAPT_CONFIG_H
 

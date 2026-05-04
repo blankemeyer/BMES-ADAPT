@@ -1,3 +1,7 @@
+/**
+ * @file SerialTextSink.h
+ */
+
 #ifndef ADAPT_SERIAL_TEXT_SINK
 #define ADAPT_SERIAL_TEXT_SINK
 

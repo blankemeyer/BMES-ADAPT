@@ -1,3 +1,7 @@
+/**
+ * @file Lsm6dsoxImu.h
+ */
+
 #ifndef ADAPT_LSM6DSOX_IMU_H
 #define ADAPT_LSM6DSOX_IMU_H
 

@@ -1,3 +1,7 @@
+/**
+ * @file LinearActuator.h
+ */
+
 #ifndef ADAPT_LINEAR_ACTUATOR_H
 #define ADAPT_LINEAR_ACTUATOR_H
 

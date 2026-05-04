@@ -1,3 +1,7 @@
+/**
+ * @file FakeImu.h
+ */
+
 #ifndef ADAPT_FAKE_IMU_H
 #define ADAPT_FAKE_IMU_H
 

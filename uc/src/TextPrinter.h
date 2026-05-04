@@ -1,3 +1,7 @@
+/**
+ * @file TextPrinter.h
+ */
+
 #ifndef ADAPT_TEXT_PRINTER_H
 #define ADAPT_TEXT_PRINTER_H
 

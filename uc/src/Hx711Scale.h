@@ -1,3 +1,7 @@
+/**
+ * @file Hx711Scale.h
+ */
+
 #ifndef ADAPT_HX711_SCALE_H
 #define ADAPT_HX711_SCALE_H
 

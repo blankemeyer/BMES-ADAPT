@@ -1,3 +1,7 @@
+/**
+ * @file PidController.h
+ */
+
 #ifndef ADAPT_PID_CONTROLLER_H
 #define ADAPT_PID_CONTROLLER_H
 

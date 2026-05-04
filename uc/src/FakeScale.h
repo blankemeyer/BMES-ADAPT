@@ -1,3 +1,7 @@
+/**
+ * @file FakeScale.h
+ */
+
 #ifndef ADAPT_FAKE_SCALE_H
 #define ADAPT_FAKE_SCALE_H
 

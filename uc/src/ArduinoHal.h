@@ -1,3 +1,7 @@
+/**
+ * @file ArduinoHal.h
+ */
+
 #ifndef ADAPT_ARDUINO_HAL_H
 #define ADAPT_ARDUINO_HAL_H
 

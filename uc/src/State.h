@@ -1,3 +1,7 @@
+/**
+ * @file State.h
+ */
+
 #ifndef ADAPT_STATE_H
 #define ADAPT_STATE_H
 
