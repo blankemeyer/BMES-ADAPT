@@ -8,8 +8,16 @@
 namespace adapt
 {
 
+/**
+ * @brief A span of time, used for integrating error within the PID loop.
+ *
+ * This quantity has arbitrary units.
+ */
 using PidDuration = unsigned long;
 
+/**
+ * @brief A simple PID controller with configurable parameters.
+ */
 class PidController
 {
 public:
@@ -61,6 +69,13 @@ public:
     this->kd = new_kd;
   }
 
+  /**
+   * @brief Performs an iteration of the PID loop.
+   *
+   * @param[in] dt The time (in arbitrary units) since the last PID update.
+   * @param[in] proc_var The current value of the process variable.
+   * @return The suggested value of the control variable.
+   */
   float update (PidDuration dt, float proc_var);
 
 private:
@@ -68,7 +83,15 @@ private:
   float kp{ 0.f };
   float ki{ 0.f };
   float kd{ 0.f };
+
+  /**
+   * @brief The error accumulated over time.
+   */
   float integral{ 0.f };
+
+  /**
+   * @brief The error from the previous iteration.
+   */
   float prev_error{ 0.f };
 };
 

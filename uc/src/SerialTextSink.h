@@ -2,8 +2,8 @@
  * @file SerialTextSink.h
  */
 
-#ifndef ADAPT_SERIAL_TEXT_SINK
-#define ADAPT_SERIAL_TEXT_SINK
+#ifndef ADAPT_SERIAL_TEXT_SINK_H
+#define ADAPT_SERIAL_TEXT_SINK_H
 
 #include "TextSink.h"
 
@@ -12,9 +12,16 @@
 namespace adapt
 {
 
+/**
+ * @brief An implementation of the @e TextSink interface over the serial output
+ *        facility of the hardware abstraction layer (HAL).
+ */
 template <typename Hal> class SerialTextSink
 {
 public:
+  /**
+   * @brief Constructs a @c SerialTextSink over the given HAL.
+   */
   explicit SerialTextSink (Hal &hal) : hal{ hal } {}
 
   void
@@ -23,6 +30,7 @@ public:
     static const unsigned char NEW_LINE[2] = { '\r', '\n' };
 
     if (c == '\n')
+      // Convert LF to CR-LF.
       this->hal.transmit_serial (NEW_LINE, sizeof NEW_LINE);
     else
       {

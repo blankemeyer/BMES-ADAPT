@@ -10,6 +10,9 @@
 namespace adapt
 {
 
+/**
+ * @brief A fake, dummy implementation of the @e Scale interface.
+ */
 class FakeScale
 {
 public:

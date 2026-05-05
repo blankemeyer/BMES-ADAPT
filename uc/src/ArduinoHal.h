@@ -15,6 +15,9 @@
 namespace adapt
 {
 
+/**
+ * @brief An implementation of the @e Hal interface for the Arduino platform.
+ */
 class ArduinoHal
 {
 public:

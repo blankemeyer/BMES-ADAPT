@@ -22,6 +22,9 @@ enum class StateKind : uint8_t
   AnglePid,
 };
 
+/**
+ * @brief A kind of PID control variable.
+ */
 enum class ControlVarKind : uint8_t
 {
   Force,
@@ -47,6 +50,12 @@ public:
     this->angle_pid_controller.set_kp (DEFAULT_ANGLE_PID_KP);
   }
 
+  /**
+   * @brief Starts manual control mode with a given motion.
+   *
+   * @param[in] vector The direction and speed with which to move the actuator.
+   * @param[in] lifetime The lifetime of the motion.
+   */
   void
   move (Context &ctx, la::Vector vector, MotionLifetime<Hal> &&lifetime)
   {
@@ -57,6 +66,9 @@ public:
     this->motion_lifetime = lifetime;
   }
 
+  /**
+   * @brief Cancels any active motion.
+   */
   void
   stop (Context &ctx)
   {
@@ -64,6 +76,12 @@ public:
     this->kind = StateKind::Stopped;
   }
 
+  /**
+   * @brief Starts PID control mode.
+   *
+   * @param[in] cv_kind The control variable.
+   * @param[in] setpoint The PID setpoint.
+   */
   void
   start_pid (Context &ctx, ControlVarKind cv_kind, float setpoint)
   {
@@ -83,6 +101,13 @@ public:
       }
   }
 
+  /**
+   * @brief Performs maintenance actions for the current control mode.
+   *
+   * This function should be called regularly in a loop.
+   *
+   * @param[in] dt_ms The time elapsed, in milliseconds, since the last update.
+   */
   void
   update (Context &ctx, TimeMs dt_ms)
   {
@@ -106,8 +131,8 @@ public:
   }
 
 private:
-  static constexpr float DEFAULT_FORCE_PID_KP{1.f}; // TODO
-  static constexpr float DEFAULT_ANGLE_PID_KP{30.f};
+  static constexpr float DEFAULT_FORCE_PID_KP{ 1.f }; // TODO
+  static constexpr float DEFAULT_ANGLE_PID_KP{ 30.f };
 
   void
   update_manual (Context &ctx)
@@ -121,7 +146,7 @@ private:
   {
     auto proc_var = ctx.scale.get_force_n ();
     auto output = this->force_pid_controller.update (dt_ms, proc_var);
-    this->update_pid (ctx, dt_ms, output);
+    this->update_pid (ctx, output);
   }
 
   void
@@ -129,11 +154,11 @@ private:
   {
     auto proc_var = ctx.imu.get_angle_rad ();
     auto output = this->angle_pid_controller.update (dt_ms, proc_var);
-    this->update_pid (ctx, dt_ms, output);
+    this->update_pid (ctx, output);
   }
 
   void
-  update_pid (Context &ctx, TimeMs dt_ms, float output)
+  update_pid (Context &ctx, float output)
   {
     float abs_output = (output >= 0.f) ? output : -output;
     auto direction
