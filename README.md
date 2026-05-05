@@ -9,11 +9,11 @@ The ADAPT device consists of:
 - a linear actuator, to exert a force on the AFO;
 - a load cell, to measure the force registered at the AFO;
 - an inertial measurement unit (IMU), to measure the angle of deflection; and
-- a microcontroller, to control the hardware components and receive commands from, and transmit measurements to, an external computer
+- a microcontroller, to interface with the hardware and receive commands and transmit measurements over a USB serial connection
 
-In the current implementation, an [Arduino Nano Every][arduino-nano-every] is used as the microcontroller, and the IMU in use is the STMicroelectronics [LSM6DSOX][lsm6dsox] (in particular, [this module][adafruit-lsm6dsox] from Adafruit).
+In the current implementation, the microcontroller is the [Arduino Nano Every][arduino-nano-every], and the IMU is the STMicroelectronics [LSM6DSOX][lsm6dsox] (in particular, [this module][adafruit-lsm6dsox] from Adafruit).
 
-While the Arduino is in direct control of the hardware, it must be instructed to perform specific actions by an external computer. To facilitate this, a USB serial connection is used, for which a custom ASCII-based protocol has been developed (described [later in this document](#serial-protocol)).
+While the microcontroller is in control of the hardware, it is not autonomous. The microcontroller receives commands over a USB serial connection, using a custom ASCII-based protocol (described [later in this document](#serial-protocol)).
 
 [arduino-nano-every]: https://docs.arduino.cc/hardware/nano-every/
 [lsm6dsox]: https://www.st.com/en/mems-and-sensors/lsm6dsox.html
@@ -23,14 +23,14 @@ While the Arduino is in direct control of the hardware, it must be instructed to
 
 The codebase has two main components:
 
-- The C++ microcontroller (Arduino) code (see directory [**uc/**](./uc))
-- The Python client code (see directory [**pyadapt/**](./pyadapt))
+- The C++ microcontroller (Arduino) code (see directory [uc/](./uc))
+- The Python client code (see directory [pyadapt/](./pyadapt))
 
-The microcontroller code is meant to be run on the Arduino itself, while the Python code runs on the external computer that is connected via USB to the Arduino.
+The microcontroller code runs on the Arduino itself, while the Python code runs on a separate computer connected over USB.
 
-The microcontroller code is located in the [**uc/**](./uc) directory. It is a [PlatformIO][platform-io] project; see [**uc/README.md**](./uc/README.md) for information on how to install PlatformIO and build and flash the code to a microcontroller.
+The microcontroller code is located in the [uc/](./uc) directory. It is a [PlatformIO][platform-io] project; see [uc/README.md](./uc/README.md) for information on how to install PlatformIO and build and flash the code to a microcontroller.
 
-The Python client code is primarily located in the [**pyadapt/**](./pyadapt) directory; however, the [**adapt.py**](./adapt.py) script for running the client is located in the root project directory for convenience. See [**pyadapt/README.md**](./pyadapt/README.md) for information on how to install the necessary dependencies and run the client.
+The Python client code is primarily located in the [pyadapt/](./pyadapt) directory; however, the [adapt.py](./adapt.py) script for running the client is located in the root project directory for convenience. See [pyadapt/README.md](./pyadapt/README.md) for information on how to install the necessary dependencies and run the client.
 
 [platform-io]: https://platformio.org/
 
@@ -50,7 +50,7 @@ The microcontroller (Arduino) and client computer communicate over a custom USB 
 
 Currently, all commands and replies are encoded in [ASCII][wikipedia-ascii]. A command consists of a single ASCII character followed by a sequence of zero or more comma-separated arguments and terminated by CR-LF. There is only one kind of reply&mdash;a measurement&mdash;and it consists of three comma-separated data fields terminated by CR-LF.
 
-An overview of the accepted commands is given in the table below.
+The following table summarizes the available commands.
 
 |Command Char.    |Name               |\# Args.      |Expects Reply?|
 |-----------------|-------------------|--------------|--------------|
@@ -61,7 +61,7 @@ An overview of the accepted commands is given in the table below.
 |`f`              |Start force PID    |1             |No            |
 |`a`              |Start angle PID    |1             |No            |
 
-The following sections contain detailed information on each command and the expected reply (if any).
+The next sections contain detailed information on each command and the expected reply (if any).
 
 [wikipedia-request-response]: https://en.wikipedia.org/wiki/Request%E2%80%93response
 [wikipedia-ascii]: https://en.wikipedia.org/wiki/ASCII
@@ -76,7 +76,7 @@ Upon receiving the `g` command, the Arduino is expected to return a reply repres
 
 1. The timestamp when the measurement was taken. This is a non-negative integer in the format `12345` representing a number of microseconds since the Arduino was powered on.
 2. The angle of deflection, in radians. This is a rational number in the format `1.2345`.
-3. The force registed by the load cell, in newtons. This is a rational number in the format `1.2345`.
+3. The force registered by the load cell, in newtons. This is a rational number in the format `1.2345`.
 
 **Example Reply:** `12345,1.2345,1.2345`
 
