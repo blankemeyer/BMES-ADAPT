@@ -7,12 +7,25 @@ from typing import override
 
 
 class Exporter(ABC):
+    """
+    Handles exporting of data as a given file type.
+    """
+
     @abstractmethod
     def export(self, session: Session, data: Data):
+        """
+        Exports data to a file.
+
+        The exported file location is provided by the session.
+        """
         pass
 
 
 class CSVExporter(Exporter):
+    """
+    Exports data as comma-separated values (CSV), i.e., a spreadsheet.
+    """
+
     @override
     def export(self, session: Session, data: Data):
         path = session.get_export_path(".csv")
@@ -38,6 +51,9 @@ class CSVExporter(Exporter):
 
 
 class PDFExporter(Exporter):
+    """
+    Exports data as an Adobe PDF. (TODO)
+    """
     @override
     def export(self, session: Session, data: Data):
         path = session.get_export_path(".pdf")
@@ -53,7 +69,12 @@ class NotesExporter:
 
 
 class ExportManager:
+    """
+    Owns all data exporters.
+    """
+
     def __init__(self):
+        # TODO: Should use lookup table
         self._csv_exporter = CSVExporter()
         self._pdf_exporter = PDFExporter()
         self._notes_exporter = NotesExporter()
@@ -69,6 +90,8 @@ class ExportManager:
 
     def export_all(self, session: Session, data: Data, notes: str):
         # TODO: This could use multithreading
+        # TODO: Exporters should be in lookup table (list) so we can iterate
+        #       over them
         self.export_csv(session, data)
         self.export_pdf(session, data)
         self.export_notes(session, notes)

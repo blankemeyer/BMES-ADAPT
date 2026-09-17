@@ -20,10 +20,16 @@ def configure_logging(args: cli.Args):
 
 
 def main():
+    """
+    The entrypoint for the Python client.
+    """
     args = cli.parse_args()
     configure_logging(args)
 
+    # NOTE: ArduinoBackend has a destructor that destroys the event loop, so we
+    #       need to use a 'with' block.
     with ArduinoBackend() as backend:
+        # Using the decorator pattern, we log commands sent to the backend.
         backend = LogBackend(backend)
         frontend = UiFrontend(backend)
         frontend.run()

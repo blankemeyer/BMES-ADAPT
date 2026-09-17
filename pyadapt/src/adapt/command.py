@@ -12,7 +12,9 @@ class Opcode(Enum):
 
     Attributes:
         MEASURE: Requests a measurement.
-        ANGLE_PID:
+        ANGLE_PID: Sets the PID target angle. The angle setpoint is supplied in
+                     an operand in decimal format. If the Arduino is in manual
+                     control mode, it switches to PID mode.
         FORCE_PID: Sets the PID target force. The force setpoint is supplied in
                      an operand in decimal format. If the Arduino is in manual
                      control mode, it switches to PID mode.
@@ -78,6 +80,13 @@ class MeasureCommand(Command):
 
 
 class PidCommand(Command):
+    """
+    A command that requests a PID setpoint.
+
+    This is an abstract class; the opcode() function must be implemented
+    according to the relevant PID process variable.
+    """
+
     def __init__(self, setpoint: float):
         self._setpoint = setpoint
 
@@ -130,8 +139,8 @@ class MotionCommand(Command):
         """
         Args:
             duration_ms: The motion duration, in milliseconds. The motion is
-                           stopped when the duration elapses. If None, the
-                           motion is indefinite.
+                           stopped when the duration elapses. If None (the
+                           default), the motion is indefinite.
         """
         self._duration_ms = duration_ms
 
@@ -192,43 +201,50 @@ class StopCommand(Command):
 
 
 class NotACommandError(ValueError):
+    """
+    An exception (a kind of ValueError) raised when a string is to be parsed as
+    a command, but the string does not match the syntax of any command.
+    """
+
     pass
 
 
-class CommandParser(ABC):
-    @abstractmethod
-    def parse(self, operands: list[str]) -> Command:
-        """
-        Parses a command from its string representation.
-
-        Args:
-            operands: The list of comma-separated operands, if any.
-
-        Returns:
-            The parsed command.
-
-        Raises:
-            NotACommandError: The string is not recognized as a command.
-        """
-        pass
-
-
 class ExpectedOperandCount(ABC):
+    """
+    A constraint on the number of operands accepted by a command.
+    """
+
     @abstractmethod
     def check(self, actual_count: int) -> bool:
         """
         Checks the actual operand count matches the expected count.
+
+        Returns:
+            True if the actual operand count is valid, and False otherwise.
         """
         pass
 
     @abstractmethod
     def __str__(self):
+        """
+        Returns a string representing the expected operand count (or range of
+        accepted values).
+        """
         pass
 
 
 # TODO: this is a mouthful
 class ExactExpectedOperandCount(ExpectedOperandCount):
+    """
+    A constraint that the number of operands to a command be equal to a
+    specified integer.
+    """
+
     def __init__(self, exact_count: int):
+        """
+        Args:
+            exact_count: The exact number of operands expected.
+        """
         self._exact_count = exact_count
 
     @override
@@ -242,7 +258,17 @@ class ExactExpectedOperandCount(ExpectedOperandCount):
 
 # TODO: this is a mouthful
 class RangeExpectedOperandCount(ExpectedOperandCount):
+    """
+    A constraint that the number of operands to a command be within a specified
+    range (inclusive).
+    """
+
     def __init__(self, min_count: int, max_count: int):
+        """
+        Args:
+            min_count: The minimum accepted number of operands.
+            max_count: The maximum accepted number of operands.
+        """
         # TODO: check min < max
         self._min_count = min_count
         self._max_count = max_count
@@ -269,6 +295,24 @@ def expect_operand_count(operands: list[str], expected_count: ExpectedOperandCou
         raise NotACommandError(
             f"command expects {expected_count} operands, found {actual_count}"
         )
+
+
+class CommandParser(ABC):
+    @abstractmethod
+    def parse(self, operands: list[str]) -> Command:
+        """
+        Parses a command from its string representation.
+
+        Args:
+            operands: The list of comma-separated operands, if any.
+
+        Returns:
+            The parsed command.
+
+        Raises:
+            NotACommandError: The string is not recognized as a command.
+        """
+        pass
 
 
 class NullaryCommandParser(CommandParser):
@@ -323,7 +367,7 @@ class PidCommandParser(CommandParser):
         return self._make_cmd(setpoint)
 
 
-# Maps an opcode to a (function that constructs a) CommandParser.
+# Maps an opcode to a function that constructs a CommandParser.
 COMMAND_PARSER_MAP = {
     "g": lambda: NullaryCommandParser(MeasureCommand),
     "a": lambda: PidCommandParser(AnglePidCommand),

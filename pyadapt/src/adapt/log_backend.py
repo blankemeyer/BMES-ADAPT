@@ -9,6 +9,12 @@ LOGGER = logging.getLogger(__name__)
 
 
 class LogBackend(Backend):
+    """
+    An implementation of Backend that employs the decorator pattern to enhance
+    an existing backend with log messages. In particular, a message is logged
+    whenever a request is sent to the backend.
+    """
+
     def __init__(self, backend: Backend):
         self._backend = backend
 
