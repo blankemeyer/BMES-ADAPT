@@ -9,6 +9,12 @@ LOGGER = logging.getLogger(__name__)
 
 
 class LogBackendObserver(BackendObserver):
+    """
+    An implementation of BackendObserver that employs the decorator pattern to
+    enhance an existing backend observer with log messages. In particular, a
+    message is logged whenever the observer is notified of an event.
+    """
+
     def __init__(self, obs: BackendObserver):
         self._observer = obs
 

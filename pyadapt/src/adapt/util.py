@@ -1,3 +1,7 @@
+"""
+Utility functions that aren't important enough to have their own file.
+"""
+
 import serial.tools.list_ports
 
 

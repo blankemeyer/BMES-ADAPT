@@ -99,7 +99,7 @@ class DataPoint:
 
 class Data:
     """
-    An immutable view of recorded data.
+    An immutable view of a list of recorded data instances.
     """
 
     def __init__(self, count: int, table: list[list]):
@@ -115,6 +115,9 @@ class Data:
         self._table = table
 
     def __len__(self):
+        """
+        Returns the number of data instances.
+        """
         return self._count
 
     # TODO: could implement __getitem__ as well
@@ -138,7 +141,7 @@ class Data:
 
 class DataBuilder:
     """
-    A mutable, append-only list of data.
+    A mutable, append-only list of data instances.
 
     This type is thread-safe.
     """
@@ -146,6 +149,8 @@ class DataBuilder:
     def __init__(self):
         self._lock = threading.Lock()
         self._count = 0
+        # This is a lookup table that maps a field kind to the list of values
+        # for that field, in sequential order.
         self._table = [[] for i in range(FIELD_COUNT)]
 
     def clear(self):
@@ -154,7 +159,7 @@ class DataBuilder:
         """
         with self._lock:
             self._count = 0
-            # Clear the individual field lists.
+            # Erase recorded values for each kind of field.
             for i in range(FIELD_COUNT):
                 self._table[i].clear()
 
@@ -201,7 +206,7 @@ class DataProcessor:
 
     def feed(self, measure: Measurement):
         """
-        Appends a new data point from an Arduino measurement.
+        Appends a new data instance from an Arduino measurement.
         """
         # TODO: is there an idiomatic way to destructure this
         timestamp_us = measure.timestamp_us

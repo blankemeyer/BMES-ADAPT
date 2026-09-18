@@ -1,3 +1,7 @@
+"""
+The client command-line interface.
+"""
+
 from argparse import ArgumentParser
 from dataclasses import dataclass
 from enum import Enum
@@ -7,6 +11,13 @@ from typing import Optional
 
 
 class FrontendKind(Enum):
+    """
+    A kind of frontend that can be requested.
+
+    Attributes:
+        UI: The graphical user inteface (GUI). See the UiFrontend class.
+    """
+
     UI = 0
     # TODO: shell
 
@@ -19,6 +30,16 @@ DEFAULT_FRONTEND_KIND = FrontendKind.UI
 class Args:
     """
     Parsed command-line options.
+
+    Attributes:
+        log_level: An integer that determines which log messages are printed.
+                     Log levels correspond to the severity of the logged event,
+                     with numerically greater log levels representing more
+                     severe events.
+        log_filepath: The path to the file that log messages should be written
+                        to. May be None, in which case logs are emitted to the
+                        standard error stream (stderr).
+        frontend_kind: The kind of frontend to use.
     """
 
     log_level: int
