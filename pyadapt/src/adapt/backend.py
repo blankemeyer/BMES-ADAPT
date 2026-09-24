@@ -9,7 +9,7 @@ import threading
 
 class BackendObserver:
     """
-    An observer of backend (microcontroller) events.
+    An observer of backend events.
 
     Backend observers must first be registered with Backend.add_observer().
     Then, when a backend event occurs, the corresponding function of
@@ -24,41 +24,37 @@ class BackendObserver:
 
     See UiBackendObserver for an example of how the backend observer mechanism
     is used to update the graphical user interface (GUI) when the connection
-    status changes, the microcontroller state changes, or new data arrives.
+    status changes, the device state changes, or new data arrives.
     """
 
     @abstractmethod
     def notify_connection_made(self):
         """
-        Notifies the observer that the microcontroller was successfully
-        connected via the requested port.
+        Notifies the observer that the device was successfully connected via the
+        requested port.
         """
-        pass
 
     @abstractmethod
     def notify_connection_lost(self):
         """
-        Notifies the observer that the microcontroller has disconnected.
+        Notifies the observer that the device was disconnected.
 
         If Backend.close_port() was previously called, this event indicates that
         the port was successfully closed.
         """
-        pass
 
     @abstractmethod
     def notify_measurement(self, measure: Measurement):
         """
         Notifies the observer that a measurement has been received from the
-        microcontroller.
+        device.
         """
-        pass
 
     @abstractmethod
     def notify_state(self, kind: StateKind):
         """
-        Notifies the observer of a state change within the microcontroller.
+        Notifies the observer of a state change within the device.
         """
-        pass
 
 
 class ObserverLife:
@@ -72,7 +68,9 @@ class ObserverLife:
 
     # TODO: Instead of a lock (mutex), we could use an atomic boolean with
     #       acquire-release semantics. However, we would then need to pull in
-    #       an atomic library like https://pypi.org/project/atomics/.
+    #       an atomic library like https://pypi.org/project/atomics/. It would
+    #       be marginally superior technically but would increase maintenance
+    #       burden.
 
     def __init__(self):
         self._lock = threading.Lock()
@@ -106,10 +104,10 @@ class ObserverLife:
 
 class Backend(ABC):
     """
-    Represents the microcontroller. Receives requests from the frontend, and
-    notifies a list of observers when certain events occur.
+    Provides actions that the frontend can perform on the device, and manages a
+    list of observers that are notified when certain device events occur.
 
-    Currently, this class is implemented only by ArduinoBackend.
+    All backend methods are thread-safe.
     """
 
     @abstractmethod
@@ -123,12 +121,15 @@ class Backend(ABC):
                     backend when the observer is about to be destroyed, so that
                     it can unsubscribe from events.
         """
-        pass
 
     @abstractmethod
     def open_port(self, port_name: str):
         """
-        Opens a port for communication with the microcontroller.
+        Opens a port for communication with the device.
+
+        Currently, there is only one supported method of device communication,
+        and it is based on a serial protocol. Consequently, the port to be
+        opened must be a serial port.
 
         This function must be called before commands can be issued. Commands
         issued when no port is open are ignored.
@@ -139,23 +140,20 @@ class Backend(ABC):
                          /dev/ttyACM0. On Windows, it is a device file like
                          COM0.
         """
-        pass
 
     @abstractmethod
     def close_port(self):
         """
-        Closes the port to the microcontroller, if one is open.
+        Closes the port to the device, if one is open.
 
         This has no effect if a port is not currently open.
         """
-        pass
 
     @abstractmethod
     def send_command(self, cmd: Command):
         """
-        Issues a command to the microcontroller.
+        Issues a command to the device.
         """
-        pass
 
     @abstractmethod
     def enable_continuous_measurement(self):
