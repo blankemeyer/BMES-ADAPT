@@ -18,6 +18,8 @@ import tkinter as tk
 from tkinter import Tk, ttk, filedialog, simpledialog, messagebox
 from typing import override
 
+import math
+from .equations import initial_position_equations, final_position_equations
 
 NEWTONS_PER_LB = 4.44822
 RADS_PER_DEG = 0.0174532925199
@@ -392,6 +394,86 @@ class UiBackendObserver(BackendObserver):
             # TODO
             pass
 
+class EquationsDialog:
+    def __init__(self, master):
+        self._win = tk.Toplevel(master)
+        self._win.title("Force & Moment Calculations")
+        self._win.transient(master)
+        self._win.grab_set()
+
+        # 1. Input Fields Frame
+        input_frame = ttk.LabelFrame(self._win, text="Variables")
+        input_frame.pack(padx=10, pady=10, fill=tk.X)
+
+        self.entries = {}
+        # List of variables and their grid positions (row, column)
+        variables = [
+            ("f_act", 0, 0), ("alpha", 0, 2),
+            ("f_afo", 1, 0), ("f_g", 1, 2),
+            ("f_clamp", 2, 0), ("f_foot", 2, 2),
+            ("L_afo", 3, 0), ("L", 3, 2),
+            ("d", 4, 0)
+        ]
+
+        # Generate inputs dynamically
+        for name, r, c in variables:
+            ttk.Label(input_frame, text=f"{name}:").grid(row=r, column=c, padx=5, pady=5, sticky="e")
+            entry = ttk.Entry(input_frame, width=12)
+            entry.grid(row=r, column=c+1, padx=5, pady=5)
+            entry.insert(0, "0.0") # Default value to prevent blank input crashes
+            self.entries[name] = entry
+
+        # 2. Calculate Button
+        self._calc_btn = ttk.Button(self._win, text="Calculate", command=self._calculate)
+        self._calc_btn.pack(pady=5)
+
+        # 3. Output Displays Frame
+        output_frame = ttk.LabelFrame(self._win, text="Results")
+        output_frame.pack(padx=10, pady=10, fill=tk.BOTH, expand=True)
+
+        self.results = {
+            "init_f_xAct": ttk.Label(output_frame, text="Initial f_xAct: --"),
+            "init_f_y": ttk.Label(output_frame, text="Initial f_y: --"),
+            "init_check_M": ttk.Label(output_frame, text="Initial check_M: --"),
+            "separator": ttk.Separator(output_frame, orient='horizontal'),
+            "final_f_x": ttk.Label(output_frame, text="Final f_x: --"),
+            "final_f_y": ttk.Label(output_frame, text="Final f_y: --"),
+            "final_m_act": ttk.Label(output_frame, text="Final m_actuator: --")
+        }
+
+        # Pack all output labels
+        for key, widget in self.results.items():
+            widget.pack(pady=2, fill=tk.X, padx=5)
+
+    def _calculate(self):
+        try:
+            # Fetch all inputs from the UI into a dictionary
+            v = {name: float(entry.get()) for name, entry in self.entries.items()}
+            
+            # Execute Initial Equations
+            init_f_xAct = initial_position_equations.f_xAct(v["f_act"], v["alpha"])
+            init_f_y = initial_position_equations.f_y(v["f_act"], v["alpha"], v["f_g"], v["f_clamp"], v["f_foot"])
+            init_check_M = initial_position_equations.check_M(v["L_afo"], v["f_afo"], v["L"], init_f_xAct)
+            
+            # Execute Final Equations
+            final_f_x = final_position_equations.f_x(v["f_act"], v["f_afo"], v["alpha"])
+            final_f_y = final_position_equations.f_y(v["f_act"], v["alpha"], v["f_afo"], v["f_g"], v["f_clamp"], v["f_foot"])
+            
+            # Need f_xAct and f_yAct to calculate m_actuator
+            fin_f_xAct = final_position_equations.f_xAct(v["f_act"], v["alpha"])
+            fin_f_yAct = final_position_equations.f_yAct(v["f_act"], v["alpha"])
+            final_m_act = final_position_equations.m_actuator(v["L"], v["d"], fin_f_xAct, fin_f_yAct)
+
+            # Update UI Labels
+            self.results["init_f_xAct"].config(text=f"Initial f_xAct: {init_f_xAct:.4f}")
+            self.results["init_f_y"].config(text=f"Initial f_y: {init_f_y:.4f}")
+            self.results["init_check_M"].config(text=f"Initial check_M: {init_check_M:.4f}")
+            self.results["final_f_x"].config(text=f"Final f_x: {final_f_x:.4f}")
+            self.results["final_f_y"].config(text=f"Final f_y: {final_f_y:.4f}")
+            self.results["final_m_act"].config(text=f"Final m_actuator: {final_m_act:.4f}")
+
+        except ValueError:
+            messagebox.showwarning("Input Error", "Please ensure all fields contain valid numbers.")
 
 class UiFrontend(Frontend):
     def __init__(self, backend: Backend):
@@ -532,6 +614,8 @@ class UiFrontend(Frontend):
         self._youngs_frame = ttk.LabelFrame(self._right_frame, text="")
         self._notes_frame = ttk.LabelFrame(self._right_frame, text="Notes")
         self._notes = Notes(self._notes_frame)
+
+        self._eq_btn = ttk.Button(self._right_frame, text="Calculate Equations", command=self._show_eq_dialog)
         
         # Add tooltip to info button
         self._actuator_tooltip = Tooltip(
@@ -724,15 +808,17 @@ class UiFrontend(Frontend):
         self._actuator_info_btn.pack(side=tk.LEFT, padx=(5, 0))
         
         self._actuator_frame.pack(side=tk.TOP, padx=5, pady=2)
-        self._notes_frame.pack(side=tk.TOP, padx=5, pady=2)
+
+        self._eq_btn.pack(side=tk.BOTTOM, fill=tk.X, padx=5, pady=10)    
         
+        self._notes_frame.pack(side=tk.TOP, padx=5, pady=2)
         self._layout_actuator_frame()
         self._layout_youngs_frame()
         self._layout_notes_frame()
 
     def _layout_notes_frame(self):
         
-        self._notes_frame.pack(side=tk.BOTTOM, fill=tk.X)
+        # self._notes_frame.pack(side=tk.BOTTOM, fill=tk.X)
         
         self._notes.pack(fill=tk.BOTH, expand=True)
 
@@ -1121,6 +1207,9 @@ class UiFrontend(Frontend):
 
     def _get_notes(self) -> str:
         return self._notes.get_notes()
+
+    def _show_eq_dialog(self):
+        EquationsDialog(self._root)
 
     @property
     def _duration_ms(self) -> int:

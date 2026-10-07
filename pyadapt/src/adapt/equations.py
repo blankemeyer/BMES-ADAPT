@@ -44,3 +44,27 @@ class final_position_equations:
     # should be 0
     def f_x(f_act, f_afo, alpha):
         return final_position_equations.f_xAct(f_act, alpha) - final_position_equations.f_xAfo(f_afo, alpha)
+
+    def f_yAct(f_act, alpha):
+        return f_act * math.sin(90 - alpha)
+
+    def f_yAfo(f_afo, alpha):
+        return f_afo * math.sin(90 - alpha)
+
+    # should be 0
+    def f_y(f_act, alpha, f_afo, f_g, f_clamp, f_foot):
+        f_yAct = final_position_equations.f_yAct(f_act, alpha)
+        f_yAfo = final_position_equations.f_yAfo(f_afo, alpha)
+        return -1 * f_yAct + f_yAfo - f_g - f_clamp + f_foot
+    
+    def m_actuator(L, d, f_xAct, f_yAct):
+        return (L - d) * f_xAct + (L - d) * f_yAct
+
+    def m_ankle(d, f_xAct, f_yAct):
+        return (-1 * ((d * f_xAct) + (d * f_yAct)))
+
+    def mg_2(l_afo, mg):
+        return (l_afo/2) * mg
+
+    def mg_1(l_afo, mg):
+        return -1 * (l_afo/2) * mg
