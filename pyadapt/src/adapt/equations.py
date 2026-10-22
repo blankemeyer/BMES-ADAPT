@@ -12,14 +12,14 @@ import math
 
 class initial_position_equations:
     def f_xAct(f_act, alpha):
-        return f_act * math.cos(alpha - 45)
+        return f_act * math.cos(math.radians(alpha - 45))
 
     # should be 0
     def check_F_x(f_act, alpha, f_afo):
         return initial_position_equations.f_xAct(f_act, alpha) - f_afo
 
     def f_yact(f_act, alpha):
-        return f_act * math.sin(90 - alpha)
+        return f_act * math.sin(math.radians(alpha - 45))
 
     def f_y(f_act, alpha, f_g, f_clamp, f_foot):
         return - initial_position_equations.f_yact(f_act, alpha) - f_g - f_clamp + f_foot
@@ -36,20 +36,20 @@ class initial_position_equations:
 
 class final_position_equations:
     def f_xAct(f_act, alpha):
-        return f_act * math.cos(alpha - 45)
+        return f_act * math.cos(math.radians(alpha - 45))
 
     def f_xAfo(f_afo, alpha):
-        return f_afo * math.cos(alpha - 45)
+        return f_afo * math.cos(math.radians(alpha - 45))
 
     # should be 0
     def f_x(f_act, f_afo, alpha):
         return final_position_equations.f_xAct(f_act, alpha) - final_position_equations.f_xAfo(f_afo, alpha)
 
     def f_yAct(f_act, alpha):
-        return f_act * math.sin(90 - alpha)
+        return f_act * math.sin(math.radians(alpha - 45))
 
     def f_yAfo(f_afo, alpha):
-        return f_afo * math.sin(90 - alpha)
+        return f_afo * math.sin(math.radians(alpha - 45))
 
     # should be 0
     def f_y(f_act, alpha, f_afo, f_g, f_clamp, f_foot):
