@@ -412,7 +412,7 @@ class EquationsDialog:
             ("f_afo", 1, 0), ("f_g", 1, 2),
             ("f_clamp", 2, 0), ("f_foot", 2, 2),
             ("L_afo", 3, 0), ("L", 3, 2),
-            ("d", 4, 0)
+            ("r_x", 4, 0), ("r_y", 4, 2)
         ]
 
         # Generate inputs dynamically
@@ -459,10 +459,11 @@ class EquationsDialog:
             final_f_x = final_position_equations.f_x(v["f_act"], v["f_afo"], v["alpha"])
             final_f_y = final_position_equations.f_y(v["f_act"], v["alpha"], v["f_afo"], v["f_g"], v["f_clamp"], v["f_foot"])
             
-            # Need f_xAct and f_yAct to calculate m_actuator
+            # Need f_xAct and f_yAct to calculate the actuator moment
+            # (r_x, r_y: actuator's point of application relative to the pivot)
             fin_f_xAct = final_position_equations.f_xAct(v["f_act"], v["alpha"])
             fin_f_yAct = final_position_equations.f_yAct(v["f_act"], v["alpha"])
-            final_m_act = final_position_equations.m_actuator(v["L"], v["d"], fin_f_xAct, fin_f_yAct)
+            final_m_act = final_position_equations.moment(v["r_x"], v["r_y"], fin_f_xAct, fin_f_yAct)
 
             # Update UI Labels
             self.results["init_f_xAct"].config(text=f"Initial f_xAct: {init_f_xAct:.4f}")

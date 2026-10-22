@@ -57,9 +57,9 @@ class final_position_equations:
         f_yAfo = final_position_equations.f_yAfo(f_afo, alpha)
         return -1 * f_yAct + f_yAfo - f_g - f_clamp + f_foot
     
-    def m_actuator(L, d, f_xAct, f_yAct):
-        return (L - d) * f_xAct + (L - d) * f_yAct
-
+    def moment(r_x, r_y, f_x, f_y):
+        return r_x * f_y - r_y * f_x
+    
     def m_ankle(d, f_xAct, f_yAct):
         return (-1 * ((d * f_xAct) + (d * f_yAct)))
 
