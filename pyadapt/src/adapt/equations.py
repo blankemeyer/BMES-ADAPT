@@ -63,8 +63,8 @@ class final_position_equations:
     def m_ankle(d, f_xAct, f_yAct):
         return (-1 * ((d * f_xAct) + (d * f_yAct)))
 
-    def mg_2(l_afo, mg):
-        return (l_afo/2) * mg
-
-    def mg_1(l_afo, mg):
-        return -1 * (l_afo/2) * mg
+    # AFO weight acts at its center of mass (l_afo / 2 along the AFO)
+    def m_gravity(l_afo, mg, afo_angle):
+        r_x = (l_afo / 2) * math.cos(math.radians(afo_angle))
+        r_y = (l_afo / 2) * math.sin(math.radians(afo_angle))
+        return final_position_equations.moment(r_x, r_y, 0, -mg)
