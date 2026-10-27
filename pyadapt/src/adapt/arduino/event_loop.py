@@ -1,3 +1,34 @@
+"""
+Message-passing between the host and device, implemented with an event loop.
+
+The event loop runs on a separate thread, waiting for 'events' to arrive. These
+events generally represent messages that are sent from host-to-device or from
+device-to-host. For example, the backend may send a command to the device using
+a CommandEvent, or the serial reader thread may deliver incoming serial data
+(e.g., a measurement) by publishing an IncomingLineEvent. There are also some
+events whose effect is directed at the event loop itself. For example, the
+AddObserverEvent is used to register a backend observer; the
+EnableContinuousMeasurementEvent and DisableContinuousMeasurementEvents control
+whether measurement commands are sent automatically; and the QuitEvent
+terminates the event loop.
+
+An event loop is not the only way of facilitating host-device communication, nor
+is it necessarily the simplest. The event publishing mechanism could just as
+well be replaced by direct function calls. However, the event loop provides a
+technical advantage in some cases.
+
+In particular, the offloading of work to the event loop thread can help decrease
+latency of the frontend and serial reader threads. In theory, this could improve
+UI responsiveness and increase serial throughput. However, realizing these
+benefits requires a special configuration of Python called 'free threaded'
+Python. This is because, historically, Python has disallowed parallel execution
+of Python code. Free threaded Python reworks some internal data structures to
+make them thread-safe, enabling thread parallelism. Free threading is available
+since Python 3.13. See the Python documentation about installing it, if you wish
+to try free threading with pyadapt:
+<https://docs.python.org/3/howto/free-threading-python.html>.
+"""
+
 from .open_port import NoConnectionError, OpenPort, OpenPortObserver
 from .serial import connect, ConnectionObserver
 from .state import StateKind
@@ -20,6 +51,12 @@ LOGGER = logging.getLogger(__name__)
 
 class ControlFlow(Enum):
     """
+    Indicates whether the event loop should continue listening for events or
+    break (quit).
+
+    Event handlers return this type to communicate control flow information back
+    to the event loop.
+
     Attributes:
         BREAK: The event loop should break.
         CONTINUE: The event loop should continue.
@@ -29,19 +66,34 @@ class ControlFlow(Enum):
     CONTINUE = 1
 
 
+# Events are subclasses of the Event class. The action to take when the event
+# loop processes the event is implemented in the Event.process() method.
+
+
 class Event(ABC):
+    """
+    An event published to the event loop.
+    """
+
     @abstractmethod
     def process(self, ctx: "EventContext") -> ControlFlow:
         """
+        Handles the event.
+
+        Args:
+            ctx: Mediates interaction with the event loop, port, and backend
+                   observers.
+
         Returns:
             Whether the event loop should break or continue.
         """
-        pass
 
 
 class EventSink:
     """
     An opaque handle to an event loop through which events can be published.
+
+    This type is thread-safe.
     """
 
     def __init__(
@@ -70,6 +122,11 @@ class EventSink:
 
 
 class EventContextConnectionObserver(ConnectionObserver):
+    """
+    Implements the ConnectionObserver interface (see serial.py) for publishing
+    low-level serial port events to the event loop.
+    """
+
     def __init__(self, sink: EventSink):
         self._sink = sink
 
@@ -87,6 +144,11 @@ class EventContextConnectionObserver(ConnectionObserver):
 
 
 class EventContextOpenPortObserver(OpenPortObserver):
+    """
+    Implements the OpenPortObserver interface (see open_port.py) for notifying
+    backend observers of high-level device events.
+    """
+
     def __init__(self, ctx: "EventContext"):
         self._ctx = ctx
 
@@ -100,26 +162,53 @@ class EventContextOpenPortObserver(OpenPortObserver):
 
 
 class ObserverContainer:
+    """
+    Packages a backend observer with its lifetime.
+    """
+
     def __init__(self, obs: BackendObserver, life: ObserverLife):
         self._observer = obs
         self._life = life
 
     def with_observer(self, f: Callable[[BackendObserver], None]) -> bool:
+        """
+        Executes a function if the observer is still alive.
+
+        Returns:
+            True if the observer is alive (and the function was executed), and
+            False otherwise.
+        """
         return self._life.with_(lambda: f(self._observer))
 
 
 class EventContext:
+    """
+    The event context implements operations available to event handlers.
+
+    Event handlers are not provided with the event loop or serial port objects
+    themselves. Instead, they are given an event context that abstracts away
+    these objects.
+
+    This type is *not* thread-safe. It can be accessed only from the event loop
+    thread (e.g., from event handlers and the event loop object itself).
+    """
+
     def __init__(self, sink: EventSink):
         self._sink = sink
         self._obs_containers = []
         self._open_port = None
 
     def add_observer(self, obs: BackendObserver, life: ObserverLife):
-        container = ObserverContainer(obs, life)
-        self._obs_containers.append(container)
+        """
+        Registers a backend observer with the event loop.
+        """
+        self._obs_containers.append(ObserverContainer(obs, life))
 
     def open_port(self, port_name: str):
-        self.close_port()
+        """
+        Attempts to open a port for communication with the device.
+        """
+        self.close_port()  # Close any active port first
         conn_obs = EventContextConnectionObserver(self._sink)
         port_obs = EventContextOpenPortObserver(self)
         # TODO: catch ConnectError
@@ -127,11 +216,21 @@ class EventContext:
         self._open_port = OpenPort(port_obs, reader, writer)
 
     def close_port(self):
+        """
+        Closes the port to the device, if one is open.
+
+        This has no effect if a port is not currently open.
+        """
         if self._open_port is not None:
             self._open_port.close()
             self._open_port = None
 
     def foreach_observer(self, f: Callable[[BackendObserver], None]):
+        """
+        Executes a function for all backend observers.
+        """
+        # Some backend observers may have unsubscribed. We will remove them from
+        # the list of observers.
         new_containers = []
 
         for container in self._obs_containers:
@@ -141,6 +240,14 @@ class EventContext:
         self._obs_containers = new_containers
 
     def with_connection(self, f: Callable[[OpenPort], None]):
+        """
+        Executes a function if the connection is alive (i.e., there is an open
+        port).
+
+        Returns:
+            True if the connection is alive (and the function was executed), and
+            False otherwise.
+        """
         # TODO: log if no open port?
         if self._open_port is not None:
             try:
@@ -161,6 +268,10 @@ class QuitEvent(Event):
 
 
 class AddObserverEvent(Event):
+    """
+    An event that requests a backend observer be registered.
+    """
+
     def __init__(self, obs: BackendObserver, life: ObserverLife):
         self._observer = obs
         self._life = life
@@ -173,7 +284,7 @@ class AddObserverEvent(Event):
 
 class ConnectionMadeEvent(Event):
     """
-    An event that indicates a connection was made with the Arduino.
+    An event that indicates a connection was made.
     """
 
     @override
@@ -184,7 +295,7 @@ class ConnectionMadeEvent(Event):
 
 class ConnectionLostEvent(Event):
     """
-    An event that indicates the connection to the Arduino was broken.
+    An event that indicates the connection was broken.
     """
 
     @override
@@ -195,7 +306,7 @@ class ConnectionLostEvent(Event):
 
 class IncomingLineEvent(Event):
     """
-    An event that indicates a text line was received from the Arduino.
+    An event that indicates a text line was received from the device.
     """
 
     def __init__(self, line: str):
@@ -203,20 +314,16 @@ class IncomingLineEvent(Event):
 
     @override
     def process(self, ctx: EventContext) -> ControlFlow:
-        ctx.with_connection(lambda op: op.handle_incoming_line(self._line))
+        ctx.with_connection(lambda port: port.handle_incoming_line(self._line))
         return ControlFlow.CONTINUE
 
 
 class OpenPortEvent(Event):
     """
-    An event that requests a port be opened for communication with the Arduino.
+    An event that requests a port be opened for communication with the device.
     """
 
     def __init__(self, port_name: str):
-        """
-        Args:
-            port_name: The name of the port to open.
-        """
         self._port_name = port_name
 
     @override
@@ -227,8 +334,8 @@ class OpenPortEvent(Event):
 
 class ClosePortEvent(Event):
     """
-    An event that requests the currently open port be closed, terminating any
-    active connection.
+    An event that requests the port be closed, terminating any active device
+    connection.
     """
 
     @override
@@ -239,19 +346,15 @@ class ClosePortEvent(Event):
 
 class SendCommandEvent(Event):
     """
-    An event that requests a command be issued to the Arduino.
+    An event that requests a command be issued to the device.
     """
 
     def __init__(self, cmd: Command):
-        """
-        Args:
-            cmd: The command to send.
-        """
         self._cmd = cmd
 
     @override
     def process(self, ctx: EventContext) -> ControlFlow:
-        ctx.with_connection(lambda op: op.send_command(self._cmd))
+        ctx.with_connection(lambda port: port.send_command(self._cmd))
         return ControlFlow.CONTINUE
 
 
@@ -262,7 +365,7 @@ class EnableContinuousMeasurementEvent(Event):
 
     @override
     def process(self, ctx: EventContext) -> ControlFlow:
-        ctx.with_connection(lambda op: op.enable_continuous_measurement())
+        ctx.with_connection(lambda port: port.enable_continuous_measurement())
         return ControlFlow.CONTINUE
 
 
@@ -273,7 +376,7 @@ class DisableContinuousMeasurementEvent(Event):
 
     @override
     def process(self, ctx: EventContext) -> ControlFlow:
-        ctx.with_connection(lambda op: op.disable_continuous_measurement())
+        ctx.with_connection(lambda port: port.disable_continuous_measurement())
         return ControlFlow.CONTINUE
 
 
@@ -295,7 +398,9 @@ class EventLoop:
 
     def start(self):
         """
-        Starts the event loop.
+        Starts the event loop thread.
+
+        This must be called exactly once, before any other methods are called.
         """
         LOGGER.info("starting thread")
         self._thread.start()
@@ -303,6 +408,9 @@ class EventLoop:
     def join(self):
         """
         Blocks until the event loop is terminated.
+
+        This must be called exactly once at some point after starting the
+        event loop, at which point no more methods may be called.
         """
         LOGGER.info("joining thread")
         self._thread.join()

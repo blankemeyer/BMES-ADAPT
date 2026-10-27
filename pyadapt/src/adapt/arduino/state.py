@@ -7,6 +7,10 @@ from typing import override
 
 
 def parse_measurement(line: str) -> Measurement:
+    """
+    Parses a measurement from an incoming line (excluding the line terminator).
+    """
+    # Currently, measurements are formatted as comma-separated values.
     # TODO: handle error
     words = line.split(",")
     timestamp_us = int(words[0])
@@ -18,7 +22,7 @@ def parse_measurement(line: str) -> Measurement:
 
 class StateContext(ABC):
     """
-    Context for Arduino state-based operations and state changes.
+    Context for operations dependent on the state of the device.
 
     The StateContext class implements the 'context' part of the state pattern.
     (The 'state' part is the State class.) The context has a 'state' property
@@ -46,7 +50,7 @@ class StateContext(ABC):
 
 class State(ABC):
     """
-    An operating state of the Arduino program.
+    An operating state of the device.
 
     The State class, in conjunction with StateContext, implements the state
     pattern. The state dictates how certain client-side operations are done,
@@ -64,35 +68,30 @@ class State(ABC):
         """
         The kind of state.
         """
-        pass
 
     @abstractmethod
     def send_command(self, ctx: StateContext, cmd: Command):
         """
-        Issues an Arduino command.
+        Issues a device command.
         """
-        pass
 
     @abstractmethod
     def handle_incoming_line(self, ctx: StateContext, line: str):
         """
-        Processes a text line received from the Arduino.
+        Processes a text line received from the device.
         """
-        pass
 
     @abstractmethod
     def enable_continuous_measurement(self, ctx: StateContext):
         """
         Enables the continuous measurement mode.
         """
-        pass
 
     @abstractmethod
     def disable_continuous_measurement(self, ctx: StateContext):
         """
         Disables the continuous measurement mode.
         """
-        pass
 
 
 class SetupState(State):
@@ -107,7 +106,7 @@ class SetupState(State):
 
     @override
     def send_command(self, ctx: StateContext, cmd: Command):
-        # Don't send the command yet: the Arduino is not ready to receive
+        # Don't send the command yet: the device is not ready to receive
         # commands. Queue the command for later.
         self._cmd_queue.append(cmd)
 

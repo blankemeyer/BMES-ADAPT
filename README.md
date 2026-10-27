@@ -13,7 +13,7 @@ The ADAPT device consists of:
 
 In the current implementation, the microcontroller is the [Arduino Nano Every][arduino-nano-every], and the IMU is the STMicroelectronics [LSM6DSOX][lsm6dsox] (in particular, [this module][adafruit-lsm6dsox] from Adafruit).
 
-While the microcontroller is in control of the hardware, it is not autonomous. The microcontroller receives commands over a USB serial connection, using a custom ASCII-based protocol (described [later in this document](#serial-protocol)).
+The device communicates with a host over serial using a custom ASCII-based protocol. See [Serial Protocol](#serial-protocol) for more information.
 
 [arduino-nano-every]: https://docs.arduino.cc/hardware/nano-every/
 [lsm6dsox]: https://www.st.com/en/mems-and-sensors/lsm6dsox.html
@@ -23,30 +23,30 @@ While the microcontroller is in control of the hardware, it is not autonomous. T
 
 The codebase has two main components:
 
-- The C++ microcontroller (Arduino) code (see directory [uc/](./uc))
+- The C++ microcontroller code (see directory [uc/](./uc))
 - The Python client code (see directory [pyadapt/](./pyadapt))
 
-The microcontroller code runs on the Arduino itself, while the Python code runs on a separate computer connected over USB.
+The microcontroller code runs on the Arduino, while the Python code runs on a separate host computer connected via USB.
 
-The microcontroller code is located in the [uc/](./uc) directory. It is a [PlatformIO][platform-io] project; see [uc/README.md](./uc/README.md) for information on how to install PlatformIO and build and flash the code to a microcontroller.
+The microcontroller code is organized as a [PlatformIO][platform-io] project. See [uc/README.md](./uc/README.md) for information on how to install PlatformIO and build and flash the code to a microcontroller.
 
-The Python client code is primarily located in the [pyadapt/](./pyadapt) directory; however, the [adapt.py](./adapt.py) script for running the client is located in the root project directory for convenience. See [pyadapt/README.md](./pyadapt/README.md) for information on how to install the necessary dependencies and run the client.
+See [pyadapt/README.md](./pyadapt/README.md) for information on how to install the necessary dependencies and run the client.
 
 [platform-io]: https://platformio.org/
 
 ## Source Tree Layout
 
-- [adapt.py](./adapt.py): A Python script that can be used to launch the client application.
+- [adapt.py](./adapt.py): A Python script that can be used to launch the client application. Not recommended. See [pyadapt/README.md](./pyadapt/README.md) for recommended methods.
 - [arduino_main/arduino_main.ino](./arduino_main/arduino_main.ino): The previous iteration of the Arduino code, before the PlatformIO-based codebase was created.
 - [LICENSE](./LICENSE): The source code license.
 - [old/](./old): Files from a couple years ago that aren't used now.
 - [pyadapt/](./pyadapt): The Python client project.
 - [README.md](./README.md): The file you are reading right now!
-- [uc/](./uc): The microcontroller (Arduino) project.
+- [uc/](./uc): The microcontroller project.
 
 ## Serial Protocol
 
-The microcontroller (Arduino) and client computer communicate over a custom USB serial protocol. This is a [request-response][wikipedia-request-response] -type protocol, where the client computer first sends a command, and then the Arduino returns a reply (if the command warrants one).
+The microcontroller and host computer communicate over a custom serial protocol. This is a [request-response][wikipedia-request-response] -type protocol, where the host computer first sends a command, and then the microcontroller returns a reply (if the command warrants one).
 
 Currently, all commands and replies are encoded in [ASCII][wikipedia-ascii]. A command consists of a single ASCII character followed by a sequence of zero or more comma-separated arguments and terminated by CR-LF. There is only one kind of reply&mdash;a measurement&mdash;and it consists of three comma-separated data fields terminated by CR-LF.
 
@@ -68,13 +68,13 @@ The next sections contain detailed information on each command and the expected 
 
 ### The `g` Command
 
-The client sends the `g` command to request a new measurement from the Arduino. The command does not accept any arguments.
+The client sends the `g` command to request a new measurement from the device. The command does not accept any arguments.
 
 **Usage:** `g`
 
-Upon receiving the `g` command, the Arduino is expected to return a reply representing a measurement. The reply consists of three comma-separated data fields; in order, they are:
+Upon receiving the `g` command, the device is expected to return a reply representing a measurement. The reply consists of three comma-separated data fields; in order, they are:
 
-1. The timestamp when the measurement was taken. This is a non-negative integer in the format `12345` representing a number of microseconds since the Arduino was powered on.
+1. The timestamp when the measurement was taken. This is a non-negative integer in the format `12345` representing a number of microseconds since the device was powered on.
 2. The angle of deflection, in radians. This is a rational number in the format `1.2345`.
 3. The force registered by the load cell, in newtons. This is a rational number in the format `1.2345`.
 
@@ -86,7 +86,7 @@ The client sends the `s` command to stop the actuator. The command does not acce
 
 **Usage:** `s`
 
-Upon receiving the `s` command, the Arduino immediately halts the actuator, regardless of whether it is in PID mode or in the process of a manual extend or retract action.
+Upon receiving the `s` command, the device immediately halts the actuator, regardless of whether it is in PID mode or in the process of a manual extend or retract action.
 
 ### The `e` and `r` Commands
 
@@ -100,7 +100,7 @@ The client sends the `e` and `r` commands to manually extend and retract the act
 
 **Example 2:** `e12345` (extend for 12,345 milliseconds)
 
-Upon receiving the `e` or `r` command, the Arduino puts the actuator in manual control mode (cancelling PID mode, if it was active) and begins the requested motion. When the motion completes, the actuator is stopped (as if the `s` command was used).
+Upon receiving the `e` or `r` command, the device puts the actuator in manual control mode (cancelling PID mode, if it was active) and begins the requested motion. When the motion completes, the actuator is stopped (as if the `s` command was used).
 
 ### The `f` and `a` Commands
 
@@ -113,4 +113,4 @@ The client sends the `f` and `a` commands to enable the PID control mode for the
 [wikipedia-process-variable]: https://en.wikipedia.org/wiki/Process_variable
 [wikipedia-setpoint]: https://en.wikipedia.org/wiki/Setpoint_(control_system)
 
-Upon receiving the `f` or `a` command, the Arduino puts the actuator in PID control mode (cancelling manual mode, if it was active) and begins the PID control loop. PID control mode continues indefinitely until cancelled (or restarted) by a subsequent `e`, `r`, `f`, `a`, or `s` command.
+Upon receiving the `f` or `a` command, the device puts the actuator in PID control mode (cancelling manual mode, if it was active) and begins the PID control loop. PID control mode continues indefinitely until cancelled (or restarted) by a subsequent `e`, `r`, `f`, `a`, or `s` command.

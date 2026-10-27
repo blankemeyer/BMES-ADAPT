@@ -16,6 +16,16 @@ from typing import override
 
 
 class ArduinoBackend(Backend):
+    """
+    An implementation of Backend for a microcontroller connected over serial.
+
+    This is called ArduinoBackend due to our use of an Arduino as the main
+    microcontroller, but it could just as well work with any microcontroller
+    implementing our serial protocol.
+    """
+
+    # This implementation simply delegates everything to the event loop.
+
     def __init__(self):
         self._event_loop = EventLoop()
 
@@ -27,9 +37,20 @@ class ArduinoBackend(Backend):
         self.close()
 
     def start(self):
+        """
+        Initializes the backend.
+
+        This must be called exactly once, before any other methods are called.
+        """
         self._event_loop.start()
 
     def close(self):
+        """
+        Shuts down the backend.
+
+        This must be called exactly once at some point after starting the
+        backend, at which point no more methods may be called.
+        """
         self._event_loop.sink.publish(QuitEvent())
         self._event_loop.join()
 

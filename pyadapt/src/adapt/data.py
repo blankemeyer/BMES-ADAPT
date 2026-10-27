@@ -27,7 +27,7 @@ def div_or_inf(a: float, b: float) -> float:
 @dataclass(frozen=True)
 class Measurement:
     """
-    A measurement received from the Arduino.
+    A measurement received from the device.
 
     Attributes:
         timestamp_us: The time of measurement, as reported by the Arduino
@@ -206,7 +206,7 @@ class DataProcessor:
 
     def feed(self, measure: Measurement):
         """
-        Appends a new data instance from an Arduino measurement.
+        Appends a new data instance from a device measurement.
         """
         # TODO: is there an idiomatic way to destructure this
         timestamp_us = measure.timestamp_us

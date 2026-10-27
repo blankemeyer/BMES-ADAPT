@@ -9,16 +9,33 @@ from typing import override
 
 
 class OpenPortObserver(ABC):
+    """
+    An observer of high-level device events.
+
+    This is not to be confused with BackendObserver, which observes backend
+    events. Device events are backend events, but not all backend events are
+    device events---some are connection-related events.
+    """
+
     @abstractmethod
     def notify_measurement(self, measure: Measurement):
-        pass
+        """
+        Notifies the observer that a measurement was received. 
+        """
 
     @abstractmethod
     def notify_state(self, kind: StateKind):
-        pass
+        """
+        Notifies the observer that the device's state changed. 
+        """
 
 
 class OpenPortContext(StateContext):
+    """
+    An implementation of StateContext that mediates access to the serial writer
+    and OpenPortObserver.
+    """
+
     def __init__(self, obs: OpenPortObserver, writer: Writer):
         self._observer = obs
         self._writer = writer
@@ -46,17 +63,15 @@ class OpenPortContext(StateContext):
 
 class NoConnectionError(Exception):
     """
-    The Arduino is not connected.
+    The device is not connected.
     """
-
-    pass
 
 
 class OpenPort:
     """
-    Represents an open port for communication with the Arduino.
+    Represents an open port for communication with the device.
 
-    This type is not thread-safe.
+    This type is *not* thread-safe.
     """
 
     def __init__(self, obs: OpenPortObserver, reader, writer: Writer):
@@ -72,27 +87,27 @@ class OpenPort:
     def send_command(self, cmd: Command):
         """
         Raises:
-            NoConnectionError: The Arduino is not connected.
+            NoConnectionError: The device is not connected.
         """
         self._ctx.state.send_command(self._ctx, cmd)
 
     def enable_continuous_measurement(self):
         """
         Raises:
-            NoConnectionError: The Arduino is not connected.
+            NoConnectionError: The device is not connected.
         """
         self._ctx.state.enable_continuous_measurement(self._ctx)
 
     def disable_continuous_measurement(self):
         """
         Raises:
-            NoConnectionError: The Arduino is not connected.
+            NoConnectionError: The device is not connected.
         """
         self._ctx.state.disable_continuous_measurement(self._ctx)
 
     def handle_incoming_line(self, line: str):
         """
         Raises:
-            NoConnectionError: The Arduino is not connected.
+            NoConnectionError: The device is not connected.
         """
         self._ctx.state.handle_incoming_line(self._ctx, line)

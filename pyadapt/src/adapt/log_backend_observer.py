@@ -35,5 +35,5 @@ class LogBackendObserver(BackendObserver):
 
     @override
     def notify_state(self, kind: StateKind):
-        LOGGER.info(f"Arduino is in state {kind}")
+        LOGGER.info(f"device is in state {kind}")
         self._observer.notify_state(kind)

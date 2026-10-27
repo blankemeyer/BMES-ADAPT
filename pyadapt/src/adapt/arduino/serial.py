@@ -9,25 +9,43 @@ SERIAL_BAUD = 9600
 
 
 class ConnectError(Exception):
-    pass
+    """
+    A serial connection could not be established.
+    """
 
 
 class ConnectionObserver(ABC):
+    """
+    An observer of low-level serial port events.
+    """
+
     @abstractmethod
     def notify_connection_made(self):
-        pass
+        """
+        Notifies the observer that a connection was established on the serial
+        port.
+        """
 
     @abstractmethod
     def notify_connection_lost(self):
-        pass
+        """
+        Notifies the observer that the serial connection was broken.
+        """
 
     @abstractmethod
     def notify_incoming_line(self, line: str):
-        pass
+        """
+        Notifies the observer of incoming text data from the serial port.
+        """
 
 
 class Protocol(serial.threaded.LineReader):
     TERMINATOR = b"\r\n"
+
+    # To decouple the serial reader from the other backend classes, we delegate
+    # everything to an observer. (The concrete class is
+    # EventContextConnectionObserver, defined in event_loop.py, which publishes
+    # the appropriate events to the event loop.)
 
     def __init__(self, obs: ConnectionObserver):
         super().__init__()
@@ -49,17 +67,27 @@ class Protocol(serial.threaded.LineReader):
 
 
 class Writer:
+    """
+    Provides a means to write to the serial port.
+    """
+
     def __init__(self, proto: Protocol):
         self._proto = proto
 
     def write_line(self, line: str):
+        """
+        Writes a text line to the serial port.
+        """
         self._proto.write_line(line)
 
 
 def connect(obs: ConnectionObserver, port_name: str):
     """
+    Attempts to establish a connection with the serial port.
+
     Raises:
-        ConnectError:
+        ConnectError: A serial device could not be found, or configuration
+                        failed.
     """
     try:
         instance = Serial(port=port_name, baudrate=SERIAL_BAUD)

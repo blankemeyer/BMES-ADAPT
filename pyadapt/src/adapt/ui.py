@@ -58,12 +58,12 @@ class UiEvent(StrEnum):
     A kind of custom virtual Tk event used by the UI.
 
     Attributes:
-        NEW_DATA: Indicates that new data has been received from the Arduino,
-                    and that the plots should be updated.
-        CONNECTION_MADE: Indicates that a connection was made with the Arduino.
-        CONNECTION_LOST: Indicates that the connection with the Arduino was
+        NEW_DATA: Indicates that new data has been received from the device, and
+                    that the plots should be updated.
+        CONNECTION_MADE: Indicates that a connection was made with the device.
+        CONNECTION_LOST: Indicates that the connection with the device was
                            broken.
-        READY_STATE: Indicates that the Arduino is in the 'ready' state.
+        READY_STATE: Indicates that the device is in the 'ready' state.
     """
 
     NEW_DATA = "<<NewData>>"

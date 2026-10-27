@@ -6,27 +6,27 @@ from typing import Optional, override
 
 class Opcode(Enum):
     """
-    An Arduino operation code (opcode).
+    An device operation code (opcode).
 
     The opcode of a command determines the operation to be performed.
 
     Attributes:
         MEASURE: Requests a measurement.
         ANGLE_PID: Sets the PID target angle. The angle setpoint is supplied in
-                     an operand in decimal format. If the Arduino is in manual
+                     an operand in decimal format. If the device is in manual
                      control mode, it switches to PID mode.
         FORCE_PID: Sets the PID target force. The force setpoint is supplied in
-                     an operand in decimal format. If the Arduino is in manual
+                     an operand in decimal format. If the device is in manual
                      control mode, it switches to PID mode.
         EXTEND: Requests the actuator to extend. An optional operand specifies a
                   duration in milliseconds. If no operand is specified, the
-                  actuator extends indefinitely. If the Arduino is in PID mode,
+                  actuator extends indefinitely. If the device is in PID mode,
                   it switches to manual control mode.
         RETRACT: Requests the actuator to retract. An optional operand specifies
                    a duration in milliseconds. If no operand is specified, the
-                   actuator retracts indefinitely. If the Arduino is in PID
+                   actuator retracts indefinitely. If the device is in PID
                    mode, it switches to manual control mode.
-        STOP: Cancels an active actuator motion. If the Arduino is in PID mode,
+        STOP: Cancels an active actuator motion. If the device is in PID mode,
                 it switches to manual control mode.
     """
 
@@ -40,7 +40,7 @@ class Opcode(Enum):
 
 class Command(ABC):
     """
-    A command to be issued to the Arduino.
+    A command to be issued to the device.
     """
 
     @property
@@ -49,7 +49,6 @@ class Command(ABC):
         """
         The operation code.
         """
-        pass
 
     @property
     @abstractmethod
@@ -57,7 +56,6 @@ class Command(ABC):
         """
         The list of operands, if any.
         """
-        pass
 
     def __str__(self) -> str:
         return self.opcode.value + ",".join(self.operands)
@@ -65,7 +63,7 @@ class Command(ABC):
 
 class MeasureCommand(Command):
     """
-    A command that requests a measurement from the Arduino.
+    A command that requests a measurement from the device.
     """
 
     @property
@@ -206,8 +204,6 @@ class NotACommandError(ValueError):
     a command, but the string does not match the syntax of any command.
     """
 
-    pass
-
 
 class ExpectedOperandCount(ABC):
     """
@@ -222,7 +218,6 @@ class ExpectedOperandCount(ABC):
         Returns:
             True if the actual operand count is valid, and False otherwise.
         """
-        pass
 
     @abstractmethod
     def __str__(self):
@@ -230,7 +225,6 @@ class ExpectedOperandCount(ABC):
         Returns a string representing the expected operand count (or range of
         accepted values).
         """
-        pass
 
 
 # TODO: this is a mouthful
@@ -312,7 +306,6 @@ class CommandParser(ABC):
         Raises:
             NotACommandError: The string is not recognized as a command.
         """
-        pass
 
 
 class NullaryCommandParser(CommandParser):
@@ -380,7 +373,7 @@ COMMAND_PARSER_MAP = {
 
 def parse_command(s: str) -> Command:
     """
-    Parses an Arduino command from a string.
+    Parses a device command from a string.
 
     Args:
         s: The command string.
