@@ -1,4 +1,4 @@
-from .backend import Backend, BackendObserver, ObserverLife
+from .backend import Backend, BackendObserver, ConnectErrorContext, ObserverLife
 from .command import AnglePidCommand, ExtendCommand, ForcePidCommand, RetractCommand, StopCommand
 from .data import DataProcessor, FieldKind, Measurement
 from .export import ExportManager
@@ -52,24 +52,97 @@ YOUNGS_MODULUS_MAP = {
     "Carbon fiber reinforced plastic": 150,  # TODO
 }
 
+BACKEND_TK_EVENT = "<<AdaptBackendEvent>>"
 
-class UiEvent(StrEnum):
+
+class BackendEventContext:
+    def __init__(self, ui: "UiFrontend"):
+        self._ui = ui
+
+
+class BackendEvent(ABC):
+    @abstractmethod
+    def process(self, ctx: BackendEventContext):
+        pass
+
+
+class NewDataEvent(BackendEvent):
     """
-    A kind of custom virtual Tk event used by the UI.
-
-    Attributes:
-        NEW_DATA: Indicates that new data has been received from the Arduino,
-                    and that the plots should be updated.
-        CONNECTION_MADE: Indicates that a connection was made with the Arduino.
-        CONNECTION_LOST: Indicates that the connection with the Arduino was
-                           broken.
-        READY_STATE: Indicates that the Arduino is in the 'ready' state.
+    Indicates that new data has been received from the device.
     """
 
-    NEW_DATA = "<<NewData>>"
-    CONNECTION_MADE = "<<ConnectionMade>>"
-    CONNECTION_LOST = "<<ConnectionLost>>"
-    READY_STATE = "<<ReadyState>>"
+    @override
+    def process(self, ctx: BackendEventContext):
+        ctx._ui._handle_new_data()
+
+
+class ConnectErrorEvent(BackendEvent):
+    """
+    Indicates that an attempt to connect to the device failed.
+    """
+
+    def __init__(self, err_ctx: ConnectErrorContext):
+        self._err_ctx = err_ctx
+
+    @override
+    def process(self, ctx: BackendEventContext):
+        err_ctx = self._err_ctx
+        msg = f"Failed to connect to {err_ctx.port}"
+        if err_ctx.cause is not None:
+            msg += f": {err_ctx.cause}"
+        messagebox.showerror("Connect Error", msg)
+
+
+class ConnectionMadeEvent(BackendEvent):
+    """
+    Indicates that a connection was made with the device.
+    """
+
+    @override
+    def process(self, ctx: BackendEventContext):
+        ctx._ui._handle_connection_made()
+
+
+class ConnectionLostEvent(BackendEvent):
+    """
+    Indicates that the connection with the device was broken.
+    """
+
+    @override
+    def process(self, ctx: BackendEventContext):
+        ctx._ui._handle_connection_lost()
+
+
+class ReadyStateEvent(BackendEvent):
+    """
+    Indicates that the device is in the 'ready' state.
+    """
+
+    @override
+    def process(self, ctx: BackendEventContext):
+        ctx._ui._handle_ready_state()
+
+
+class BackendEventQueue:
+    def __init__(self, root: Tk):
+        self._root = root
+        self._lock = threading.Lock()
+        self._queue = []
+
+    def enqueue(self, event: BackendEvent):
+        with self._lock:
+            self._queue.append(event)
+
+        # Tell UiFrontend that the backend event queue needs processing.
+        self._root.event_generate(BACKEND_TK_EVENT, when="tail")
+
+    def process(self, ctx: BackendEventContext):
+        with self._lock:
+            events = self._queue[:]
+            self._queue.clear()
+
+        for event in events:
+            event.process(ctx)
 
 
 class Widget(ABC):
@@ -366,28 +439,35 @@ class Tooltip:
 
 
 class UiBackendObserver(BackendObserver):
-    def __init__(self, root: Tk, data_proc: DataProcessor):
-        self._root = root
+    def __init__(self, data_proc: DataProcessor, event_queue: BackendEventQueue):
         self._data_proc = data_proc
+        self._event_queue = event_queue
+
+    def _enqueue_event(self, event: BackendEvent):
+        self._event_queue.enqueue(event)
+
+    @override
+    def notify_connect_error(self, ctx: ConnectErrorContext):
+        self._enqueue_event(ConnectErrorEvent(ctx))
 
     @override
     def notify_connection_made(self):
-        self._root.event_generate(UiEvent.CONNECTION_MADE)
+        self._enqueue_event(ConnectionMadeEvent())
 
     @override
     def notify_connection_lost(self):
-        self._root.event_generate(UiEvent.CONNECTION_LOST)
+        self._enqueue_event(ConnectionLostEvent())
 
     @override
     def notify_measurement(self, measure: Measurement):
         # DataProcessor is thread-safe, so this is OK
         self._data_proc.feed(measure)
-        self._root.event_generate(UiEvent.NEW_DATA)
+        self._enqueue_event(NewDataEvent())
 
     @override
     def notify_state(self, kind: StateKind):
         if kind == StateKind.READY:
-            self._root.event_generate(UiEvent.READY_STATE)
+            self._enqueue_event(ReadyStateEvent())
         else:
             # TODO
             pass
@@ -406,7 +486,8 @@ class UiFrontend(Frontend):
         self._root = Tk()
         self._use_arrow_keys = tk.BooleanVar(master=self._root, value=True)
         self._register_styles()
-        self._register_event_handlers()
+        self._backend_event_queue = BackendEventQueue(self._root)
+        self._root.bind(BACKEND_TK_EVENT, lambda _ev: self._backend_event_queue.process(BackendEventContext(self)))
         self._init_root()
         self._disable_arduino_ui()
 
@@ -437,12 +518,6 @@ class UiFrontend(Frontend):
             "SelectedActuatorSection.TLabelframe.Label",
             background="#e8f0ff",
         )
-
-    def _register_event_handlers(self):
-        self._root.bind(UiEvent.NEW_DATA, lambda _ev: self._handle_new_data())
-        self._root.bind(UiEvent.CONNECTION_MADE, lambda _ev: self._handle_connection_made())
-        self._root.bind(UiEvent.CONNECTION_LOST, lambda _ev: self._handle_connection_lost())
-        self._root.bind(UiEvent.READY_STATE, lambda _ev: self._handle_ready_state())
 
     def _init_root(self):
         self._root.title("Data Visualizer")
@@ -812,7 +887,7 @@ class UiFrontend(Frontend):
         self._root.quit()
 
     def run(self):
-        backend_observer = UiBackendObserver(self._root, self._data_proc)
+        backend_observer = UiBackendObserver(self._data_proc, self._backend_event_queue)
         backend_observer = LogBackendObserver(backend_observer)
         self._backend.add_observer(backend_observer, self._observer_life)
         self._root.mainloop()

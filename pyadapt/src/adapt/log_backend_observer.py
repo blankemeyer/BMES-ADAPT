@@ -1,7 +1,7 @@
 import logging
 from typing import override
 
-from .backend import BackendObserver
+from .backend import BackendObserver, ConnectErrorContext
 from .data import Measurement
 from .state import StateKind
 
@@ -17,6 +17,11 @@ class LogBackendObserver(BackendObserver):
 
     def __init__(self, obs: BackendObserver):
         self._observer = obs
+
+    @override
+    def notify_connect_error(self, ctx: ConnectErrorContext):
+        LOGGER.info(f"error connecting to port {ctx.port}")
+        self._observer.notify_connect_error(ctx)
 
     @override
     def notify_connection_made(self):
