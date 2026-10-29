@@ -456,7 +456,7 @@ class EquationsDialog:
             init_check_M = initial_position_equations.check_M(v["L_afo"], v["f_afo"], v["L"], init_f_xAct)
             
             # Execute Final Equations
-            final_f_x = final_position_equations.f_x(v["f_act"], v["f_afo"], v["alpha"])
+            final_f_x = final_position_equations.f_x(v["f_act"], v["f_afo"])
             final_f_y = final_position_equations.f_y(v["f_act"], v["alpha"], v["f_afo"], v["f_g"], v["f_clamp"], v["f_foot"])
             
             # Need f_xAct and f_yAct to calculate the actuator moment

@@ -42,8 +42,11 @@ class final_position_equations:
         return f_afo * math.cos(math.radians(alpha - 45))
 
     # should be 0
-    def f_x(f_act, f_afo, alpha):
-        return final_position_equations.f_xAct(f_act, alpha) - final_position_equations.f_xAfo(f_afo, alpha)
+    @staticmethod
+    def f_x(f_act, f_afo):
+        # The actuator and AFO forces are collinear and opposite in the FBD,
+        # so equilibrium along their shared line requires equal magnitudes.
+        return f_act - f_afo
 
     def f_yAct(f_act, alpha):
         return f_act * math.sin(math.radians(alpha - 45))

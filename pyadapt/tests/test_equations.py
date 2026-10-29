@@ -57,7 +57,7 @@ class FinalPositionEquationsTests(unittest.TestCase):
             self.assertAlmostEqual(afo, 5)
 
     def test_force_residuals_are_zero_for_balanced_inputs(self):
-        self.assertAlmostEqual(final_position_equations.f_x(10, 10, 30), 0)
+        self.assertAlmostEqual(final_position_equations.f_x(10, 10), 0)
         self.assertAlmostEqual(
             final_position_equations.f_y(
                 f_act=10,
@@ -69,6 +69,10 @@ class FinalPositionEquationsTests(unittest.TestCase):
             ),
             0,
         )
+
+    def test_collinear_force_equilibrium_checks_magnitude_difference(self):
+        self.assertAlmostEqual(final_position_equations.f_x(10, 10), 0)
+        self.assertAlmostEqual(final_position_equations.f_x(10, 8), 2)
 
     def test_moment_and_gravity_terms(self):
         self.assertAlmostEqual(
