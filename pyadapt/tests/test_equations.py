@@ -83,9 +83,12 @@ class FinalPositionEquationsTests(unittest.TestCase):
             final_position_equations.m_ankle(0.1, 2, 3),
             -0.5,
         )
-        self.assertAlmostEqual(final_position_equations.mg_2(0.4, 10), 2)
-        self.assertAlmostEqual(final_position_equations.mg_1(0.4, 10), -2)
-
+                # horizontal AFO: full lever arm, clockwise (negative)
+        self.assertAlmostEqual(final_position_equations.m_gravity(0.4, 10, 0), -2)
+        # vertical AFO: weight passes through the pivot, no moment
+        self.assertAlmostEqual(final_position_equations.m_gravity(0.4, 10, 90), 0)
+        # 60 degrees: lever arm shrinks to cos(60) = 0.5
+        self.assertAlmostEqual(final_position_equations.m_gravity(0.4, 10, 60), -1)
 
 if __name__ == "__main__":
     unittest.main()
