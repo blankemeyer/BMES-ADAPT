@@ -408,11 +408,11 @@ class EquationsDialog:
         self.entries = {}
         # List of variables and their grid positions (row, column)
         variables = [
-            ("f_act", 0, 0), ("alpha", 0, 2),
-            ("f_afo", 1, 0), ("f_g", 1, 2),
-            ("f_clamp", 2, 0), ("f_foot", 2, 2),
-            ("L_afo", 3, 0), ("L", 3, 2),
-            ("r_x", 4, 0), ("r_y", 4, 2)
+            ("f_act (N)", 0, 0), ("alpha (deg)", 0, 2),
+            ("f_afo (N)", 1, 0), ("f_g (N)", 1, 2),
+            ("f_clamp (N)", 2, 0), ("f_foot (N)", 2, 2),
+            ("L_afo (m)", 3, 0), ("L (m)", 3, 2),
+            ("r_x (m)", 4, 0), ("r_y (m)", 4, 2)
         ]
 
         # Generate inputs dynamically
@@ -432,13 +432,13 @@ class EquationsDialog:
         output_frame.pack(padx=10, pady=10, fill=tk.BOTH, expand=True)
 
         self.results = {
-            "init_f_xAct": ttk.Label(output_frame, text="Initial f_xAct: --"),
-            "init_f_y": ttk.Label(output_frame, text="Initial f_y: --"),
-            "init_check_M": ttk.Label(output_frame, text="Initial check_M: --"),
+            "init_f_xAct": ttk.Label(output_frame, text="Initial ΣFx: --"),
+            "init_f_y": ttk.Label(output_frame, text="Initial ΣFy: --"),
+            "init_check_M": ttk.Label(output_frame, text="Initial ΣM of actuator: --"),
             "separator": ttk.Separator(output_frame, orient='horizontal'),
-            "final_f_x": ttk.Label(output_frame, text="Final f_x: --"),
-            "final_f_y": ttk.Label(output_frame, text="Final f_y: --"),
-            "final_m_act": ttk.Label(output_frame, text="Final m_actuator: --")
+            "final_f_x": ttk.Label(output_frame, text="Final ΣFx: --"),
+            "final_f_y": ttk.Label(output_frame, text="Final ΣFy: --"),
+            "final_m_act": ttk.Label(output_frame, text="Final ΣM of actuator: --")
         }
 
         # Pack all output labels

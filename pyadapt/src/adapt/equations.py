@@ -68,8 +68,16 @@ class final_position_equations:
     def m_ankle(d, f_xAct, f_yAct):
         return (-1 * ((d * f_xAct) + (d * f_yAct)))
 
+    # Non AI
     # AFO weight acts at its center of mass (l_afo / 2 along the AFO)
     def m_gravity(l_afo, mg, afo_angle):
         r_x = (l_afo / 2) * math.cos(math.radians(afo_angle))
         r_y = (l_afo / 2) * math.sin(math.radians(afo_angle))
         return final_position_equations.moment(r_x, r_y, 0, -mg)
+
+    def moment(r_x, r_y, f_x, f_y):
+        return r_x * f_y - r_y * f_x
+
+    # Claude AI
+    def m_gravity(l_afo, mg, afo_angle_rad):
+        return -mg * (l_afo / 2) * math.cos(afo_angle_rad)
