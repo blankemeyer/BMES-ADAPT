@@ -79,11 +79,11 @@ class FinalPositionEquationsTests(unittest.TestCase):
             final_position_equations.moment(0.4, 0.1, 2, 3),
             1.0,
         )
-        self.assertAlmostEqual(
-            final_position_equations.m_ankle(0.1, 2, 3),
-            -0.5,
-        )
-                # horizontal AFO: full lever arm, clockwise (negative)
+        # vertical tibia: matches the initial-position M_ankle = -(d * f_xAct)
+        self.assertAlmostEqual(final_position_equations.m_ankle(0.1, 0, 2, 3), -0.2)
+        # tibia tilted 90 degrees: only the downward force has a lever arm
+        self.assertAlmostEqual(final_position_equations.m_ankle(0.1, 90, 2, 3), -0.3)
+        # horizontal AFO: full lever arm, clockwise (negative)
         self.assertAlmostEqual(final_position_equations.m_gravity(0.4, 10, 0), -2)
         # vertical AFO: weight passes through the pivot, no moment
         self.assertAlmostEqual(final_position_equations.m_gravity(0.4, 10, 90), 0)

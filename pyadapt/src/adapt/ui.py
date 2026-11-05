@@ -406,18 +406,19 @@ class EquationsDialog:
         input_frame.pack(padx=10, pady=10, fill=tk.X)
 
         self.entries = {}
-        # List of variables and their grid positions (row, column)
+        # List of variables: (key, unit, row, column). The key is used to look
+        # values up in _calculate; the unit is only shown in the label.
         variables = [
-            ("f_act (N)", 0, 0), ("alpha (deg)", 0, 2),
-            ("f_afo (N)", 1, 0), ("f_g (N)", 1, 2),
-            ("f_clamp (N)", 2, 0), ("f_foot (N)", 2, 2),
-            ("L_afo (m)", 3, 0), ("L (m)", 3, 2),
-            ("r_x (m)", 4, 0), ("r_y (m)", 4, 2)
+            ("f_act", "N", 0, 0), ("alpha", "deg", 0, 2),
+            ("f_afo", "N", 1, 0), ("f_g", "N", 1, 2),
+            ("f_clamp", "N", 2, 0), ("f_foot", "N", 2, 2),
+            ("L_afo", "m", 3, 0), ("L", "m", 3, 2),
+            ("r_x", "m", 4, 0), ("r_y", "m", 4, 2)
         ]
 
         # Generate inputs dynamically
-        for name, r, c in variables:
-            ttk.Label(input_frame, text=f"{name}:").grid(row=r, column=c, padx=5, pady=5, sticky="e")
+        for name, unit, r, c in variables:
+            ttk.Label(input_frame, text=f"{name} ({unit}):").grid(row=r, column=c, padx=5, pady=5, sticky="e")
             entry = ttk.Entry(input_frame, width=12)
             entry.grid(row=r, column=c+1, padx=5, pady=5)
             entry.insert(0, "0.0") # Default value to prevent blank input crashes
@@ -452,6 +453,7 @@ class EquationsDialog:
             
             # Execute Initial Equations
             init_f_xAct = initial_position_equations.f_xAct(v["f_act"], v["alpha"])
+            init_f_x = initial_position_equations.check_F_x(v["f_act"], v["alpha"], v["f_afo"])
             init_f_y = initial_position_equations.f_y(v["f_act"], v["alpha"], v["f_g"], v["f_clamp"], v["f_foot"])
             init_check_M = initial_position_equations.check_M(v["L_afo"], v["f_afo"], v["L"], init_f_xAct)
             
@@ -466,12 +468,12 @@ class EquationsDialog:
             final_m_act = final_position_equations.moment(v["r_x"], v["r_y"], fin_f_xAct, fin_f_yAct)
 
             # Update UI Labels
-            self.results["init_f_xAct"].config(text=f"Initial f_xAct: {init_f_xAct:.4f}")
-            self.results["init_f_y"].config(text=f"Initial f_y: {init_f_y:.4f}")
-            self.results["init_check_M"].config(text=f"Initial check_M: {init_check_M:.4f}")
-            self.results["final_f_x"].config(text=f"Final f_x: {final_f_x:.4f}")
-            self.results["final_f_y"].config(text=f"Final f_y: {final_f_y:.4f}")
-            self.results["final_m_act"].config(text=f"Final m_actuator: {final_m_act:.4f}")
+            self.results["init_f_xAct"].config(text=f"Initial ΣFx: {init_f_x:.4f}")
+            self.results["init_f_y"].config(text=f"Initial ΣFy: {init_f_y:.4f}")
+            self.results["init_check_M"].config(text=f"Initial ΣM of actuator: {init_check_M:.4f}")
+            self.results["final_f_x"].config(text=f"Final ΣFx: {final_f_x:.4f}")
+            self.results["final_f_y"].config(text=f"Final ΣFy: {final_f_y:.4f}")
+            self.results["final_m_act"].config(text=f"Final ΣM of actuator: {final_m_act:.4f}")
 
         except ValueError:
             messagebox.showwarning("Input Error", "Please ensure all fields contain valid numbers.")

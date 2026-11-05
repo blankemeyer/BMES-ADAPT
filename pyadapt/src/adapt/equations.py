@@ -1,15 +1,5 @@
 import math
 
-   # def f_x(m, a, f_xact, f_afo):
-    #     result = 0
-    #     if (m != None and a != None and f_xact != None and f_afo != None):
-    #         result = ((m * a) + (f_xact - f_afo)) / 2.0
-    #     elif (f_xact != None and f_afo != None):
-    #                 result = f_xact - f_afo
-    #     elif (f_xact != None and f_afo != None):
-    #         result = f_xact - f_afo
-    #     return 
-
 class initial_position_equations:
     def f_xAct(f_act, alpha):
         return f_act * math.cos(math.radians(alpha - 45))
@@ -64,9 +54,14 @@ class final_position_equations:
     def moment(r_x, r_y, f_x, f_y):
         return r_x * f_y - r_y * f_x
 
-    
-    def m_ankle(d, f_xAct, f_yAct):
-        return (-1 * ((d * f_xAct) + (d * f_yAct)))
+    # Moment of the actuator force about the ankle. d is the distance from the
+    # ankle to the actuator along the tibia; tibia_angle is the tibia's tilt
+    # from vertical (degrees). f_yAct acts downward, hence -f_yAct.
+    # At tibia_angle = 0 this reduces to the initial M_ankle = -(d * f_xAct).
+    def m_ankle(d, tibia_angle, f_xAct, f_yAct):
+        r_x = d * math.sin(math.radians(tibia_angle))
+        r_y = d * math.cos(math.radians(tibia_angle))
+        return final_position_equations.moment(r_x, r_y, f_xAct, -f_yAct)
 
     # Non AI
     # AFO weight acts at its center of mass (l_afo / 2 along the AFO)
@@ -74,10 +69,3 @@ class final_position_equations:
         r_x = (l_afo / 2) * math.cos(math.radians(afo_angle))
         r_y = (l_afo / 2) * math.sin(math.radians(afo_angle))
         return final_position_equations.moment(r_x, r_y, 0, -mg)
-
-    def moment(r_x, r_y, f_x, f_y):
-        return r_x * f_y - r_y * f_x
-
-    # Claude AI
-    def m_gravity(l_afo, mg, afo_angle_rad):
-        return -mg * (l_afo / 2) * math.cos(afo_angle_rad)
