@@ -6,11 +6,14 @@
 
 #define COMMAND_BUF_LEN 128
 
+// IMU
 #define SCALE_DOUT_PIN 9
 #define SCALE_SCK_PIN 10
 
+
 #define SCALE_CALIBRATION_FACTOR 450000.f
 
+// Linear actuator
 #define LIN_ACT_RPWM_PIN 6
 #define LIN_ACT_LPWM_PIN 5
 
@@ -19,6 +22,7 @@
 
 #define HALL_PULSES_PER_IN 533
 
+// Motors
 #define HALL_RETRACT_PIN 4
 #define HALL_EXTEND_PIN 3
 
