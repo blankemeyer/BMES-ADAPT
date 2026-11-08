@@ -1,3 +1,7 @@
+/**
+ * @file FakeImu.h
+ */
+
 #ifndef ADAPT_FAKE_IMU_H
 #define ADAPT_FAKE_IMU_H
 
@@ -6,6 +10,9 @@
 namespace adapt
 {
 
+/**
+ * @brief A fake, dummy implementation of the @e Imu interface.
+ */
 class FakeImu
 {
 public:

@@ -1,3 +1,7 @@
+/**
+ * @file Hx711Scale.h
+ */
+
 #ifndef ADAPT_HX711_SCALE_H
 #define ADAPT_HX711_SCALE_H
 
@@ -15,6 +19,10 @@ enum class Hx711Gain : unsigned char
   OneTwentyEight = 128,
 };
 
+/**
+ * @brief An implementation of the @e Scale interface using the HX711
+ *        Analog-to-Digital (ADC) converter.
+ */
 class Hx711Scale
 {
 public:

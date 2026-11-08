@@ -1,3 +1,7 @@
+/**
+ * @file FakeScale.h
+ */
+
 #ifndef ADAPT_FAKE_SCALE_H
 #define ADAPT_FAKE_SCALE_H
 
@@ -6,6 +10,9 @@
 namespace adapt
 {
 
+/**
+ * @brief A fake, dummy implementation of the @e Scale interface.
+ */
 class FakeScale
 {
 public:

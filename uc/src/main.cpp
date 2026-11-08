@@ -73,9 +73,13 @@ setup ()
   setup_linear_actuator ();
   setup_scale ();
 
+  // When the main microcontroller has successfully completed setup and is ready
+  // to receive commands, it sends 'a\n' over serial.
   g_serial_printer.println ('a');
   Serial.flush ();
 
+  // 'g_last_time_ms' is used to calculate dt for PID. We initialize it to the
+  // current time here.
   g_last_time_ms = g_hal.get_time_ms ();
 }
 
@@ -84,6 +88,8 @@ serve_measure_command (const char *args)
 {
   float force = g_scale.get_force_n ();
   float angle_rad = g_imu.get_angle_rad ();
+
+  // The format is '<time>,<angle>,<force>',
 
   Serial.print (g_hal.get_time_us ());
   g_serial_printer.print (',');
@@ -98,11 +104,17 @@ serve_move_command (const char *args, la::Direction direction)
 {
   la::Vector vector;
   vector.direction = direction;
-  vector.speed = 255;
+  vector.speed = 255; // Max speed
+
+  // The move command accepts an optional duration specifier.
 
   TimeMs duration_ms;
   if (sscanf (args, "%" ADAPT_TIME_MS_CONV, &duration_ms) == 1)
     {
+      // When a duration is specified, the actuator moves for that duration and
+      // then automatically stops.
+
+      // Sanitize input.
       duration_ms = constrain (duration_ms, LIN_ACT_MIN_MOVE_DURATION_MS,
                                LIN_ACT_MAX_MOVE_DURATION_MS);
 
@@ -110,6 +122,7 @@ serve_move_command (const char *args, la::Direction direction)
                     MotionLifetime<Hal> (g_hal, duration_ms));
     }
   else
+    // Begin a motion of indefinite duration.
     g_state.move (g_context, vector, MotionLifetime<Hal> ());
 }
 
@@ -156,6 +169,9 @@ serve_angle_pid_command (const char *args)
 static void
 serve_command (char name, const char *args)
 {
+  // Command types are differentiated by the first character, which must be a
+  // lowercase letter.
+
   static void (*const table[26]) (const char *args) = {
     /* a */ serve_angle_pid_command,
     /* b */ nullptr,
@@ -185,6 +201,8 @@ serve_command (char name, const char *args)
     /* z */ nullptr,
   };
 
+  // NOTE: Serial input that does not begin with a lowercase letter is not
+  //       recognized as a command and is silently ignored.
   if ('a' <= name && name <= 'z')
     {
       auto &f = table[name - 'a'];
@@ -199,8 +217,11 @@ serve_incoming_command ()
 
   size_t bytes_read
       = Serial.readBytesUntil ('\n', cmd_buf, COMMAND_BUF_LEN - 1);
+  // Add a NUL terminator; 'args' must be a NUL-terminated string.
   cmd_buf[bytes_read] = 0;
 
+  // NOTE: The first character is the name of the command, and the remaining
+  //       characters are the comma-separated arguments (if any).
   serve_command (cmd_buf[0], cmd_buf + 1);
 }
 

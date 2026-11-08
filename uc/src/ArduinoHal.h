@@ -1,3 +1,7 @@
+/**
+ * @file ArduinoHal.h
+ */
+
 #ifndef ADAPT_ARDUINO_HAL_H
 #define ADAPT_ARDUINO_HAL_H
 
@@ -11,6 +15,9 @@
 namespace adapt
 {
 
+/**
+ * @brief An implementation of the @e Hal interface for the Arduino platform.
+ */
 class ArduinoHal
 {
 public:

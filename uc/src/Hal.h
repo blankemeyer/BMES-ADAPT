@@ -1,3 +1,7 @@
+/**
+ * @file Hal.h
+ */
+
 #ifndef ADAPT_HAL_H
 #define ADAPT_HAL_H
 

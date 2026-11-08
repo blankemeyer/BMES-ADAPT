@@ -31,7 +31,7 @@ Lsm6dsoxImu::calibrate ()
   sensors_event_t accel, gyro, temp;
   float sum = 0.f;
 
-  // Take the average of n measurements of angular velocity
+  // Take the average of 'n' measurements of angular velocity.
   for (int i = 0; i < NUM_CALIBRATION_ITERS; i++)
     {
       delay (CALIBRATION_ITER_DELAY_MS);
