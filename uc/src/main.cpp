@@ -5,7 +5,11 @@
 #include "Hx711Scale.h"
 #include "Imu.h"
 #include "LinearActuator.h"
+#ifdef ADAPT_BOARD_FEATHER_NRF52840
+#include "Zl9nsqImu.h"
+#else
 #include "Lsm6dsoxImu.h"
+#endif
 #include "Scale.h"
 #include "SerialTextSink.h"
 #include "State.h"
@@ -19,7 +23,11 @@ using namespace adapt;
 
 using Hal = ArduinoHal;
 using Scale = Hx711Scale;
+#ifdef ADAPT_BOARD_FEATHER_NRF52840
+using Imu = Zl9nsqImu;
+#else
 using Imu = Lsm6dsoxImu;
+#endif
 
 static Hal g_hal;
 static SerialTextSink<Hal> g_serial_text_sink{ g_hal };
