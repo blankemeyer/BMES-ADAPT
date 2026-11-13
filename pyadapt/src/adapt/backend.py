@@ -4,7 +4,22 @@ from .state import StateKind
 
 from abc import ABC, abstractmethod
 from collections.abc import Callable
+from dataclasses import dataclass
 import threading
+
+
+@dataclass
+class ConnectErrorContext:
+    """
+    Context regarding a connection failure reported by the backend.
+
+    Attributes:
+        port: The name of the port.
+        cause: A user-facing description of the reason for the failure.
+    """
+
+    port: str
+    cause: str | None
 
 
 class BackendObserver:
@@ -26,6 +41,12 @@ class BackendObserver:
     is used to update the graphical user interface (GUI) when the connection
     status changes, the microcontroller state changes, or new data arrives.
     """
+
+    @abstractmethod
+    def notify_connect_error(self, ctx: ConnectErrorContext):
+        """
+        Notifies the observer that the attempt to connect to the device failed.
+        """
 
     @abstractmethod
     def notify_connection_made(self):

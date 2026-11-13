@@ -1,8 +1,8 @@
 from .open_port import NoConnectionError, OpenPort, OpenPortObserver
-from .serial import connect, ConnectionObserver
+from .serial import connect, ConnectError, ConnectionObserver
 from .state import StateKind
 
-from ..backend import BackendObserver, ObserverLife
+from ..backend import BackendObserver, ConnectErrorContext, ObserverLife
 from ..command import Command
 from ..data import Measurement
 
@@ -122,9 +122,14 @@ class EventContext:
         self.close_port()
         conn_obs = EventContextConnectionObserver(self._sink)
         port_obs = EventContextOpenPortObserver(self)
-        # TODO: catch ConnectError
-        reader, writer = connect(conn_obs, port_name)
-        self._open_port = OpenPort(port_obs, reader, writer)
+        try:
+            reader, writer = connect(conn_obs, port_name)
+        except ConnectError as e:
+            cause = None if e.__cause__ is None else str(e.__cause__)
+            err_ctx = ConnectErrorContext(port=e.port, cause=cause)
+            self.foreach_observer(lambda obs: obs.notify_connect_error(err_ctx))
+        else:
+            self._open_port = OpenPort(port_obs, reader, writer)
 
     def close_port(self):
         if self._open_port is not None:

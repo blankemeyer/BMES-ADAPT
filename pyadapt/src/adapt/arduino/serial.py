@@ -9,7 +9,12 @@ SERIAL_BAUD = 9600
 
 
 class ConnectError(Exception):
-    pass
+    def __init__(self, port: str):
+        self._port = port
+
+    @property
+    def port(self) -> str:
+        return self._port
 
 
 class ConnectionObserver(ABC):
@@ -64,7 +69,7 @@ def connect(obs: ConnectionObserver, port_name: str):
     try:
         instance = Serial(port=port_name, baudrate=SERIAL_BAUD)
     except SerialException as e:
-        raise ConnectError from e
+        raise ConnectError(port_name) from e
 
     reader = serial.threaded.ReaderThread(instance, lambda: Protocol(obs))
     reader.start()
