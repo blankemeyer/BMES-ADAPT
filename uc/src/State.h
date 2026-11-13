@@ -123,6 +123,13 @@ private:
   void
   update_angle_pid (Context &ctx, TimeMs dt_ms)
   {
+    // Never drive the actuator on an old angle (e.g. Bluetooth dropped)
+    if (ctx.imu.is_stale ())
+      {
+        this->stop (ctx);
+        return;
+      }
+
     auto proc_var = ctx.imu.get_angle_rad ();
     auto output = this->angle_pid_controller.update (dt_ms, proc_var);
     this->update_pid (ctx, dt_ms, output);

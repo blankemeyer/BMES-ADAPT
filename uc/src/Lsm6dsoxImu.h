@@ -14,6 +14,11 @@ public:
   bool begin ();
   void update (TimeMs dt_ms);
   float get_angle_rad () const;
+  bool
+  is_stale () const
+  {
+    return false;
+  }
 
 private:
   static float get_raw_gyro_rate (const sensors_event_t &gyro);

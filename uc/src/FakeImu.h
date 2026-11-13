@@ -25,6 +25,12 @@ public:
   {
     return 0.f;
   }
+
+  bool
+  is_stale () const
+  {
+    return false;
+  }
 };
 
 } // namespace adapt
