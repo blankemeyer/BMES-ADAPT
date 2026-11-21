@@ -12,6 +12,12 @@
 #include "TextPrinter.h"
 #include "config.h"
 
+#ifdef ADAPT_BOARD_FEATHER_NRF52840
+#include "BleClient.h"
+#include "Zl9nsqBleService.h"
+#include "Zl9nsqBleServiceObserver.h"
+#endif
+
 #include <stdio.h>
 #include <string.h>
 
@@ -30,6 +36,12 @@ static LinearActuator<Hal> g_lin_act{ g_hal, /*fwd_pin=*/LIN_ACT_RPWM_PIN,
                                       /*bwd_pin=*/LIN_ACT_LPWM_PIN };
 static Context<Hal, Scale, Imu> g_context{ g_lin_act, g_scale, g_imu };
 static State<Hal, Scale, Imu> g_state;
+
+#ifdef ADAPT_BOARD_FEATHER_NRF52840
+static ble::Zl9nsqServiceObserver g_ble_svc_observer;
+static ble::Client<ble::Zl9nsqService, ble::Zl9nsqServiceObserver>
+    g_ble_client{ g_ble_svc_observer };
+#endif
 
 static TimeMs g_last_time_ms = 0;
 
@@ -54,6 +66,19 @@ setup_scale ()
   g_scale.tare ();
 }
 
+#ifdef ADAPT_BOARD_FEATHER_NRF52840
+static void
+setup_ble ()
+{
+  if (!g_ble_client.begin ())
+    {
+      g_serial_printer.println ("BLE fail");
+      while (1)
+        ;
+    }
+}
+#endif
+
 static void
 setup_imu ()
 {
@@ -69,6 +94,9 @@ void
 setup ()
 {
   setup_serial ();
+#ifdef ADAPT_BOARD_FEATHER_NRF52840
+  setup_ble ();
+#endif
   setup_imu ();
   setup_linear_actuator ();
   setup_scale ();
