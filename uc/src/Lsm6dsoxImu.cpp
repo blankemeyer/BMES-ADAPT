@@ -4,8 +4,8 @@
 
 using namespace adapt;
 
-static constexpr int NUM_CALIBRATION_ITERS{ 10 };
-static constexpr int CALIBRATION_ITER_DELAY_MS{ 250 };
+static constexpr int NUM_CALIBRATION_ITERS = 10;
+static constexpr int CALIBRATION_ITER_DELAY_MS = 250;
 
 float
 Lsm6dsoxImu::get_raw_gyro_rate (const sensors_event_t &gyro)

@@ -1,52 +1,48 @@
-#include "ArduinoHal.h"
-#include "FakeImu.h"
-#include "FakeScale.h"
 #include "Hal.h"
-#include "Hx711Scale.h"
 #include "Imu.h"
 #include "LinearActuator.h"
-#include "Lsm6dsoxImu.h"
 #include "Scale.h"
 #include "SerialTextSink.h"
 #include "State.h"
 #include "TextPrinter.h"
 #include "config.h"
+#include "types.h"
 
 #include <stdio.h>
 #include <string.h>
 
 using namespace adapt;
 
-using Hal = ArduinoHal;
-using Scale = Hx711Scale;
-using Imu = Lsm6dsoxImu;
+Hal adapt::g_hal;
 
-static Hal g_hal;
-static SerialTextSink<Hal> g_serial_text_sink{ g_hal };
-static TextPrinter<SerialTextSink<Hal>> g_serial_printer{ g_serial_text_sink };
-static Scale g_scale{ SCALE_DOUT_PIN, SCALE_SCK_PIN };
-static Imu g_imu;
-static LinearActuator<Hal> g_lin_act{ g_hal, /*fwd_pin=*/LIN_ACT_RPWM_PIN,
-                                      /*bwd_pin=*/LIN_ACT_LPWM_PIN };
-static Context<Hal, Scale, Imu> g_context{ g_lin_act, g_scale, g_imu };
-static State<Hal, Scale, Imu> g_state;
+namespace
+{
 
-static TimeMs g_last_time_ms = 0;
+SerialTextSink g_serial_text_sink;
+TextPrinter<SerialTextSink> g_serial_printer{ g_serial_text_sink };
+Scale g_scale{ SCALE_DOUT_PIN, SCALE_SCK_PIN };
+Imu g_imu;
+LinearActuator g_lin_act{ /*fwd_pin=*/LIN_ACT_RPWM_PIN,
+                          /*bwd_pin=*/LIN_ACT_LPWM_PIN };
+Context g_context{ g_lin_act, g_scale, g_imu };
+State g_state;
 
-static void
+TimeMs g_last_time_ms = 0;
+
+void
 setup_serial ()
 {
   g_hal.configure_serial (SERIAL_BAUD);
   Serial.setTimeout (SERIAL_TIMEOUT_MS);
 }
 
-static void
+void
 setup_linear_actuator ()
 {
   g_lin_act.begin ();
 }
 
-static void
+void
 setup_scale ()
 {
   g_scale.begin ();
@@ -54,7 +50,7 @@ setup_scale ()
   g_scale.tare ();
 }
 
-static void
+void
 setup_imu ()
 {
   if (!g_imu.begin ())
@@ -65,7 +61,9 @@ setup_imu ()
     }
 }
 
-void
+} // namespace
+
+extern void
 setup ()
 {
   setup_serial ();
@@ -79,7 +77,10 @@ setup ()
   g_last_time_ms = g_hal.get_time_ms ();
 }
 
-static void
+namespace
+{
+
+void
 serve_measure_command (const char *args)
 {
   float force = g_scale.get_force_n ();
@@ -93,7 +94,7 @@ serve_measure_command (const char *args)
   g_serial_printer.println ();
 }
 
-static void
+void
 serve_move_command (const char *args, la::Direction direction)
 {
   la::Vector vector;
@@ -106,32 +107,31 @@ serve_move_command (const char *args, la::Direction direction)
       duration_ms = constrain (duration_ms, LIN_ACT_MIN_MOVE_DURATION_MS,
                                LIN_ACT_MAX_MOVE_DURATION_MS);
 
-      g_state.move (g_context, vector,
-                    MotionLifetime<Hal> (g_hal, duration_ms));
+      g_state.move (g_context, vector, MotionLifetime (duration_ms));
     }
   else
-    g_state.move (g_context, vector, MotionLifetime<Hal> ());
+    g_state.move (g_context, vector, MotionLifetime ());
 }
 
-static void
+void
 serve_extend_command (const char *args)
 {
   serve_move_command (args, la::Direction::Forward);
 }
 
-static void
+void
 serve_retract_command (const char *args)
 {
   serve_move_command (args, la::Direction::Backward);
 }
 
-static void
+void
 serve_stop_command (const char *args)
 {
   g_state.stop (g_context);
 }
 
-static void
+void
 serve_pid_command (const char *args, ControlVarKind cv_kind)
 {
   float setpoint;
@@ -141,19 +141,19 @@ serve_pid_command (const char *args, ControlVarKind cv_kind)
   g_state.start_pid (g_context, cv_kind, setpoint);
 }
 
-static void
+void
 serve_force_pid_command (const char *args)
 {
   serve_pid_command (args, ControlVarKind::Force);
 }
 
-static void
+void
 serve_angle_pid_command (const char *args)
 {
   serve_pid_command (args, ControlVarKind::Angle);
 }
 
-static void
+void
 serve_command (char name, const char *args)
 {
   static void (*const table[26]) (const char *args) = {
@@ -192,7 +192,7 @@ serve_command (char name, const char *args)
     }
 }
 
-static void
+void
 serve_incoming_command ()
 {
   static char cmd_buf[COMMAND_BUF_LEN];
@@ -204,7 +204,9 @@ serve_incoming_command ()
   serve_command (cmd_buf[0], cmd_buf + 1);
 }
 
-void
+} // namespace
+
+extern void
 loop ()
 {
   TimeMs time_ms = g_hal.get_time_ms ();

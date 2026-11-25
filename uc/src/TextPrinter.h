@@ -1,8 +1,6 @@
 #ifndef ADAPT_TEXT_PRINTER_H
 #define ADAPT_TEXT_PRINTER_H
 
-#include "TextSink.h"
-
 namespace adapt
 {
 

@@ -23,48 +23,20 @@ struct Vector
   Speed speed;
 };
 
-template <typename Hal> class LinearActuator
+class LinearActuator
 {
 public:
-  LinearActuator (Hal &hal, typename Hal::Pin fwd_pin,
-                  typename Hal::Pin bwd_pin)
-      : hal{ hal }, pin_table{ bwd_pin, fwd_pin }
-  {
-  }
+  explicit LinearActuator (Hal::Pin fwd_pin, Hal::Pin bwd_pin);
 
-  void
-  begin ()
-  {
-    this->hal.configure_pin (this->pin_table[0], Hal::PinMode::Output);
-    this->hal.configure_pin (this->pin_table[1], Hal::PinMode::Output);
-  }
+  LinearActuator () = delete;
 
-  void
-  move (Vector vector)
-  {
-    this->move (vector.direction, vector.speed);
-  }
-
-  void
-  move (Direction direction, Speed speed)
-  {
-    auto active_idx = static_cast<uint8_t> (direction);
-    auto inactive_idx = !active_idx;
-
-    this->hal.pulse (this->pin_table[active_idx], speed);
-    this->hal.write_digital (this->pin_table[inactive_idx], Hal::DigitalValue::Low);
-  }
-
-  void
-  stop ()
-  {
-    this->hal.write_digital (this->pin_table[0], Hal::DigitalValue::Low);
-    this->hal.write_digital (this->pin_table[1], Hal::DigitalValue::Low);
-  }
+  void begin ();
+  void move (Vector vector);
+  void move (Direction direction, Speed speed);
+  void stop ();
 
 private:
-  Hal &hal;
-  typename Hal::Pin pin_table[2];
+  Hal::Pin pin_table[2];
 };
 
 } // namespace la

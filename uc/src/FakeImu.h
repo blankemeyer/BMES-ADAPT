@@ -1,7 +1,7 @@
 #ifndef ADAPT_FAKE_IMU_H
 #define ADAPT_FAKE_IMU_H
 
-#include "Imu.h"
+#include "types.h"
 
 namespace adapt
 {

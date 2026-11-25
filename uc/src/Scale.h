@@ -1,19 +1,13 @@
 #ifndef ADAPT_SCALE_H
 #define ADAPT_SCALE_H
 
+#include "FakeScale.h"
+#include "Hx711Scale.h"
+
 namespace adapt
 {
 
-// class Scale
-// {
-// public:
-//   virtual ~Scale () = default;
-
-//   virtual bool begin () = 0;
-//   virtual void tare () = 0;
-//   virtual void update () = 0;
-//   virtual float get_force_n () const = 0;
-// };
+using Scale = Hx711Scale;
 
 } // namespace adapt
 

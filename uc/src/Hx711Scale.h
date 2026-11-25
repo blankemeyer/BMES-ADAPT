@@ -1,8 +1,6 @@
 #ifndef ADAPT_HX711_SCALE_H
 #define ADAPT_HX711_SCALE_H
 
-#include "Scale.h"
-
 #include <HX711.h>
 
 namespace adapt
@@ -18,8 +16,8 @@ enum class Hx711Gain : unsigned char
 class Hx711Scale
 {
 public:
-  Hx711Scale (int dout_pin, int sck_pin,
-              Hx711Gain gain = Hx711Gain::OneTwentyEight);
+  explicit Hx711Scale (int dout_pin, int sck_pin,
+                       Hx711Gain gain = Hx711Gain::OneTwentyEight);
 
   bool begin ();
   void tare ();
