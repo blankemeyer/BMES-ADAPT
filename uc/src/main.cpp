@@ -187,8 +187,9 @@ serve_command (char name, const char *args)
 
   if ('a' <= name && name <= 'z')
     {
-      auto &f = table[name - 'a'];
-      f (args);
+      auto f = table[name - 'a'];
+      if (f != nullptr)
+        f (args);
     }
 }
 
