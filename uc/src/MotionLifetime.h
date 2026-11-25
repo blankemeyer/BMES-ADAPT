@@ -1,7 +1,7 @@
 #ifndef ADAPT_MOTION_LIFETIME_H
 #define ADAPT_MOTION_LIFETIME_H
 
-#include "Hal.h"
+#include "types.h"
 
 #include <stdint.h>
 
@@ -14,34 +14,19 @@ enum class MotionLifetimeKind : uint8_t
   Indefinite,
 };
 
-template <typename Hal> class MotionLifetime
+class MotionLifetime
 {
+  using Kind = MotionLifetimeKind;
+
 public:
-  MotionLifetime () : kind{ MotionLifetimeKind::Indefinite } {}
+  explicit MotionLifetime ();
+  explicit MotionLifetime (TimeMs duration_ms);
 
-  MotionLifetime (Hal &hal, TimeMs duration_ms)
-      : hal{ &hal }, kind{ MotionLifetimeKind::Definite },
-        duration_ms{ duration_ms }
-  {
-  }
-
-  void
-  start ()
-  {
-    if (this->kind == MotionLifetimeKind::Definite)
-      this->start_ms = this->hal->get_time_ms ();
-  }
-
-  bool
-  is_expired ()
-  {
-    return this->kind == MotionLifetimeKind::Definite
-           && this->hal->get_time_ms () - this->start_ms >= this->duration_ms;
-  }
+  void start ();
+  bool is_expired ();
 
 private:
-  Hal *hal;
-  MotionLifetimeKind kind;
+  Kind kind;
   TimeMs duration_ms;
   TimeMs start_ms;
 };

@@ -1,7 +1,7 @@
 #ifndef ADAPT_ARDUINO_HAL_H
 #define ADAPT_ARDUINO_HAL_H
 
-#include "Hal.h"
+#include "types.h"
 
 #include <Arduino.h>
 

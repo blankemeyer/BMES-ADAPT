@@ -1,8 +1,6 @@
 #ifndef ADAPT_FAKE_SCALE_H
 #define ADAPT_FAKE_SCALE_H
 
-#include "Scale.h"
-
 namespace adapt
 {
 
