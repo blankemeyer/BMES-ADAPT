@@ -217,7 +217,7 @@ class DataProcessor:
 
         moment_nm = self._lever_arm_m * force_n
         stress_pa = div_or_inf(force_n, self._force_area_m2)
-        rot_stiffness_nmpr = div_or_inf(moment_nm, angle_deg)
+        rot_stiffness_nmpr = div_or_inf(moment_nm, angle_rad)
 
         data_point = DataPoint(
             timestamp_us, angle_deg, force_lb, moment_nm, stress_pa, rot_stiffness_nmpr

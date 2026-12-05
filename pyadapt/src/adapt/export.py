@@ -1,4 +1,4 @@
-from .data import Data
+from .data import DEGS_PER_RAD, LBS_PER_NEWTON, Data
 from .session import Session
 
 from abc import ABC, abstractmethod
@@ -42,9 +42,9 @@ class CSVExporter(Exporter):
             for p in data:
                 data_row = [
                     p.timestamp_us,
-                    p.angle_rad,
+                    p.angle_deg / DEGS_PER_RAD,
                     p.moment_nm,
-                    p.force_n,
+                    p.force_lb / LBS_PER_NEWTON,
                     p.rot_stiffness_nmpr,
                 ]
                 writer.writerow(data_row)
